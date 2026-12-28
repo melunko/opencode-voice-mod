@@ -91,9 +91,10 @@ export async function installLocal(id: string, acceleration: Accelerator, signal
     const engine = engines[acceleration]
     await installEngine({ release, acceleration, engine, url: `https://github.com/ggml-org/whisper.cpp/releases/download/${release}/${engine.file}`, label: "Whisper engine", executables: ["whisper-server.exe", "server.exe"], missing: "The downloaded package does not contain whisper-server.exe", extractError: "Could not extract the Whisper engine", signal, progress })
   }
+  // Fixed commits: a file replaced later would only fail its checksum.
   const url = model.family === "parakeet"
-    ? `https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3/resolve/main/${model.file}`
-    : `https://huggingface.co/ggerganov/whisper.cpp/resolve/main/${model.file}`
+    ? `https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3/resolve/541d1f99c6b0c3cd0b11a95167540bb8edefd82b/${model.file}`
+    : `https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/${model.file}`
   await download({ url, file: path.join(modelRoot, model.file), sha256: model.sha256, bytes: model.bytes, label: model.name, signal, progress })
   signal.throwIfAborted()
   await writeFile(path.join(modelRoot, model.file + ".verified"), model.sha256)

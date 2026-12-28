@@ -140,8 +140,11 @@ export default Plugin.define({
       checking = true
       try {
         const cloud = (await cloudModels()).filter(model => model.available)
-        const providers = `on5:${[...new Set(cloud.map(model => model.providerID))].sort().join(",")}`
-        if (!asked && providers === settings().automatic) return
+        const connected = cloud.map(model => model.providerID), tried = settings().automatic.startsWith("on5:") ? settings().automatic.slice(4).split(",").filter(Boolean) : []
+        // Folders can have different providers: go again for a new one or when the chosen one is gone, not at every change of folder.
+        const chosen = settings().model
+        if (!asked && settings().automatic.startsWith("on5:") && connected.every(id => tried.includes(id)) && (isLocal(chosen) || connected.includes(chosen.split("/")[0]!))) return
+        const providers = `on5:${[...new Set([...tried, ...connected])].sort().join(",")}`
         if (asked) notify("automaticTesting")
         const sound = Buffer.alloc(32000)
         for (let i = 0; i < sound.length; i += 2) sound.writeInt16LE(Math.round(Math.sin(i / 25) * 3000), i)
@@ -159,7 +162,8 @@ export default Plugin.define({
         await update(draft => { Object.assign(draft, normalizeSettings({ ...draft, ...choices, model, automatic: providers })) })
         voice.warmup()
         const current = settings()
-        notify(t("automaticDone", { model: describe(model), language: current.language === "auto" ? t("detect") : languageName(current.language, language()), preview: describe(previewModel(current, gpuPreviewReady(current))!), key: shortcutLabel(current.shortcut) }), "success")
+        const preview = previewModel(current, gpuPreviewReady(current))!
+        notify(t("automaticDone", { model: describe(model), language: current.language === "auto" ? t("detect") : languageName(current.language, language()), preview: isLocal(preview) ? describe(preview) : t("previewPrice", { model: describe(preview) }), key: shortcutLabel(current.shortcut) }), "success")
       } finally { checking = false }
     }
     /** The first press of the microphone. Nothing is uploaded or downloaded before this choice. */

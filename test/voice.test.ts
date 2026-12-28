@@ -91,6 +91,21 @@ test("a new recording does not cost the one that still waits", async () => {
   mood.answer = "Stare."; voice.bringBack(); await sleep(10)
   assert.match(input.plainText, /Nowe\. Stare\.$/); assert.equal(voice.state.waiting, 0)
 })
+test("every failed recording is kept, and each try takes the oldest", async () => {
+  const { mood, voice, input, say } = moody({ preview: "off" })
+  voice.toggle(); say(3); voice.stop(); await sleep(10); voice.toggle(); say(1); voice.stop(); await sleep(10); assert.equal(voice.state.waiting, 4)
+  voice.retry(); await sleep(10); assert.equal(voice.state.waiting, 4, "after another failure")
+  mood.answer = "Krótkie."; voice.retry(); await sleep(10); assert.equal(voice.state.waiting, 3)
+  mood.answer = "Długie."; voice.retry(); await sleep(10); assert.equal(voice.state.waiting, 0); assert.equal(input.plainText, "Hej Krótkie. Długie.")
+})
+test("Esc while the text is being written keeps the recording", async () => {
+  const answers: ((text: string) => void)[] = []
+  const { voice, input, say, notes } = setup({}, { transcribe: model => model === "p/fast" ? Promise.resolve("szybki tekst") : new Promise(resolve => answers.push(resolve)) })
+  voice.toggle(); say(2); await sleep(5); voice.stop(true); await sleep(5); assert.equal(voice.state.phase, "transcribing"); voice.cancel()
+  answers[0]!("Za późno."); await sleep(5)
+  assert.equal(input.plainText, "Hej"); assert.equal(voice.state.waiting, 2); assert.deepEqual(notes, ["cancelKept"])
+  voice.retry(); await sleep(5); answers[1]!("Tekst."); await sleep(10); assert.equal(input.plainText, "Hej Tekst."); assert.equal(voice.state.waiting, 0)
+})
 test("another try never sends the message", async () => {
   const { mood, voice, input, say, sent } = moody()
   voice.toggle(); say(1); await sleep(5); voice.stop(true); await sleep(10); mood.answer = "Tekst."; voice.retry(); await sleep(10)

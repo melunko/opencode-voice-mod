@@ -11,6 +11,8 @@ replaces it when you finish. [Wersja polska](README.pl.md)
 ┃  Build · your model   🎤
 ```
 
+![Text appears while you speak](docs/recording.png)
+
 ## Install
 
 Requires OpenCode 2.6 or newer.
@@ -25,15 +27,15 @@ Restart OpenCode, click 🎤 or press **Alt+V**, and pick cloud or local. That i
 | --- | --- |
 | `Alt+V` or 🎤 | Start and stop |
 | `Enter` | Finish. Optionally also send |
-| `Esc` | Cancel and restore the message |
+| `Esc` | Cancel and restore the message. After `Enter` the recording is kept |
 | `Alt+Shift+V` | Try a failed recording again, or insert text that is still waiting |
 | `/voice` | Settings |
 
 It also works in your own answer when the agent asks a question.
 
 What you said is not lost. When the final model fails, the preview stays and `Alt+Shift+V` sends the recording again,
-also to another model you choose in `/voice` meanwhile. It stays in memory until that works or you discard it in
-`/voice`. When you leave the conversation, the text waits for the same key.
+also to another model you choose in `/voice` meanwhile. Every failed recording stays in memory until that works, you discard it in
+`/voice` or close OpenCode. When you leave the conversation, the text waits for the same key.
 
 ## What you can set in `/voice`
 
@@ -101,7 +103,7 @@ future release changes that layout, they may disappear while `Alt+V` keeps worki
 ## Downloaded components
 
 Only when you choose a local model, the plugin downloads it with its engine from these sources and checks the SHA-256
-checksums. Both are kept in `%LOCALAPPDATA%\OpenCodeVoice` (or `OPENCODE_VOICE_DATA_DIR`) and take 0.7 to 3.8 GB. Delete
+checksums. Both are kept in `%LOCALAPPDATA%\OpenCodeVoice` (or `OPENCODE_VOICE_DATA_DIR`) and take from about 0.2 GB for the smallest Whisper to over 4 GB for the largest on an NVIDIA card. Delete
 that folder to remove them.
 
 | Component | Licence |
@@ -110,6 +112,7 @@ that folder to remove them.
 | [NeMo-Speech.cpp](https://github.com/NVIDIA/NeMo-Speech.cpp) by NVIDIA | Apache 2.0 |
 | [Whisper](https://github.com/openai/whisper) by OpenAI, [converted for whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp) | MIT |
 | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | MIT |
+| NVIDIA CUDA libraries, inside both engines when you run them on an NVIDIA card | [NVIDIA CUDA EULA](https://docs.nvidia.com/cuda/eula/) |
 
 ## Development
 

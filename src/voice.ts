@@ -37,7 +37,8 @@ export const gpuPreviewReady = (settings: Settings) => localSupported && acceler
 export class VoiceController extends EventEmitter {
   state: VoiceState = { ...idle, recovery: "", waiting: 0 }
   private capture?: Capture
-  private failed?: Capture
+  /** Recordings that no model turned into text yet, oldest first. */
+  private failed: Capture[] = []
   /** The waiting text is only the preview of the kept recording. */
   private rough = false
   private disposed = false
@@ -114,6 +115,12 @@ export class VoiceController extends EventEmitter {
     if (capture.again) return this.keep(capture) // gives up waiting, not the recording
     capture.draft?.rollback()
     this.recorder.stop()
+    // Finished speaking: Esc stops the wait for the text, and may have been meant for the agent.
+    if (capture.ending && !capture.test && capture.track.recording().length >= BYTES_PER_SECOND / 5) {
+      capture.draft = undefined
+      this.keep(capture)
+      this.host.notify("cancelKept")
+    }
     if (reason) this.host.notify(reason, "warning")
     this.recorder.prepare()
   }
@@ -190,7 +197,7 @@ export class VoiceController extends EventEmitter {
       if (!written) { capture.draft?.rollback(); this.wait(text, false); this.host.notify("inputChanged", "warning") }
     } catch (problem) {
       if (stale()) return
-      // Never lose what was said: the preview stays in the field and the recording in memory, until a new one starts.
+      // Never lose what was said: the preview stays in the field and the recording in memory.
       const preview = this.previewText(capture)
       const kept = !!preview && this.sameInput(capture) && !!capture.draft?.preview(preview)
       if (!kept) { capture.draft?.rollback(); capture.draft = undefined; if (preview) this.wait(preview, true) }
@@ -225,7 +232,7 @@ export class VoiceController extends EventEmitter {
     this.update({ recovery: "" })
     return true
   }
-  discard() { this.rough = false; this.update({ recovery: "" }); this.keep(undefined) }
+  discard() { this.rough = false; this.failed = []; this.update({ recovery: "", waiting: 0 }) }
   /** Keeps a text that has no place to go. A finished one is never replaced, only added to. */
   private wait(text: string, rough: boolean) {
     const finished = this.rough ? "" : this.state.recovery
@@ -239,15 +246,14 @@ export class VoiceController extends EventEmitter {
     this.retry()
     return true
   }
-  private keep(capture: Capture | undefined) {
-    this.failed = capture
-    this.update({ waiting: capture?.track.seconds ?? 0 })
-  }
-  /** Sends the kept recording again, to the models chosen now. */
+  private keep(capture: Capture) { this.failed.push(capture); this.count() }
+  private count() { this.update({ waiting: this.failed.reduce((sum, capture) => sum + capture.track.seconds, 0) }) }
+  /** Sends the oldest kept recording again, to the models chosen now. One that fails again goes to the end of the line. */
   retry() {
-    const capture = this.failed
-    if (!capture || this.capture) return
-    this.keep(undefined)
+    if (this.capture) return
+    const capture = this.failed.shift()
+    if (!capture) return
+    this.count()
     if (this.rough) { this.rough = false; this.update({ recovery: "" }) } // its preview, which the better text replaces
     capture.settings = normalizeSettings(this.host.settings())
     capture.final = new AbortController()
@@ -267,7 +273,7 @@ export class VoiceController extends EventEmitter {
   close() {
     this.disposed = true
     this.lifetime.abort()
-    const capture = this.capture; this.capture = this.failed = undefined
+    const capture = this.capture; this.capture = undefined; this.failed = []
     capture?.final.abort(); capture?.live.abort(); capture?.draft?.rollback()
     this.recorder.close(); this.engines.final.close(); this.engines.preview.close(); this.removeAllListeners()
   }

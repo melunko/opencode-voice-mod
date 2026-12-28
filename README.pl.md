@@ -3,6 +3,8 @@
 Dyktowanie głosem w terminalu [OpenCode](https://opencode.ai). Tekst pojawia się w trakcie mówienia, a po zakończeniu
 zastępuje go wersja z dokładniejszego modelu. [English version](README.md)
 
+![Tekst pojawia się podczas mówienia](docs/recording.png)
+
 ## Instalacja
 
 Wymaga OpenCode 2.6 lub nowszego.
@@ -17,15 +19,15 @@ Uruchom OpenCode ponownie, kliknij 🎤 albo naciśnij **Alt+V** i wybierz chmur
 | --- | --- |
 | `Alt+V` lub 🎤 | Start i koniec |
 | `Enter` | Kończy. Opcjonalnie od razu wysyła |
-| `Esc` | Anuluje i przywraca wiadomość |
+| `Esc` | Anuluje i przywraca wiadomość. Po `Enter` nagranie zostaje |
 | `Alt+Shift+V` | Ponawia nieudane nagranie albo wstawia tekst, który wciąż czeka |
 | `/voice` | Ustawienia |
 
 Działa też w polu własnej odpowiedzi, gdy agent zadaje pytanie.
 
 To, co powiesz, nie ginie. Gdy model końcowy zawiedzie, podgląd zostaje, a `Alt+Shift+V` wysyła nagranie jeszcze raz,
-także do innego modelu, jeśli zmienisz go w `/voice`. Zostaje w pamięci, dopóki się nie uda albo nie odrzucisz go w
-`/voice`. Gdy wyjdziesz z rozmowy, tekst czeka na ten sam klawisz.
+także do innego modelu, jeśli zmienisz go w `/voice`. Każde nieudane nagranie zostaje w pamięci, dopóki się nie uda, nie odrzucisz go w
+`/voice` albo nie zamkniesz OpenCode. Gdy wyjdziesz z rozmowy, tekst czeka na ten sam klawisz.
 
 ## Ustawienia w `/voice`
 
@@ -89,7 +91,7 @@ dla wtyczek. Jeśli przyszłe wydanie zmieni ten układ, mogą zniknąć, a `Alt
 ## Pobierane składniki
 
 Tylko gdy wybierzesz model lokalny, plugin pobiera go razem z silnikiem i sprawdza sumy SHA-256. Leżą w
-`%LOCALAPPDATA%\OpenCodeVoice` (lub `OPENCODE_VOICE_DATA_DIR`) i zajmują od 0,7 do 3,8 GB. Usuń ten folder, aby je usunąć.
+`%LOCALAPPDATA%\OpenCodeVoice` (lub `OPENCODE_VOICE_DATA_DIR`) i zajmują od około 0,2 GB (najmniejszy Whisper) do ponad 4 GB (największy na karcie NVIDIA). Usuń ten folder, aby je usunąć.
 
 | Składnik | Licencja |
 | --- | --- |
@@ -97,3 +99,4 @@ Tylko gdy wybierzesz model lokalny, plugin pobiera go razem z silnikiem i sprawd
 | [NeMo-Speech.cpp](https://github.com/NVIDIA/NeMo-Speech.cpp), NVIDIA | Apache 2.0 |
 | [Whisper](https://github.com/openai/whisper), OpenAI, [w wersji dla whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp) | MIT |
 | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | MIT |
+| Biblioteki NVIDIA CUDA, w obu silnikach w wersji na kartę NVIDIA | [NVIDIA CUDA EULA](https://docs.nvidia.com/cuda/eula/) |
