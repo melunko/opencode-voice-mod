@@ -1,0 +1,56 @@
+# opencode-voice-mod
+
+Dyktowanie głosem w terminalu [OpenCode](https://opencode.ai). Tekst pojawia się w trakcie mówienia, a po zakończeniu
+zastępuje go wersja z dokładniejszego modelu. [English version](README.md)
+
+## Instalacja
+
+Wymaga OpenCode 2.6 lub nowszego.
+
+```sh
+opencode plugin add github:melunko/opencode-voice-mod
+```
+
+Uruchom OpenCode ponownie, kliknij 🎤 albo naciśnij **Alt+V** i wybierz chmurę lub model lokalny. To cała konfiguracja.
+
+| Klawisz | Działanie |
+| --- | --- |
+| `Alt+V` lub 🎤 | Start i koniec |
+| `Enter` | Kończy. Opcjonalnie od razu wysyła |
+| `Esc` | Anuluje i przywraca wiadomość |
+| `/voice` | Ustawienia |
+
+## Ustawienia w `/voice`
+
+- **Tekst końcowy** i **Podgląd na żywo**: dwa niezależne modele. Podgląd *automatyczny* używa modelu lokalnego na karcie NVIDIA, a bez niej najszybszego modelu wybranego providera.
+- **Korekta AI**: dowolny model czatu połączony w OpenCode, także z subskrypcji Claude, ChatGPT i Gemini, poprawia interpunkcję i przekręcone terminy.
+- **Moje słowa**: nazwy i terminy, które modele mają rozpoznawać.
+- **Tryb nagrywania**: naciśnięcie, przytrzymanie (Windows) albo koniec po ciszy. Czułość dopasowuje się do szumu tła.
+- **Wygląd**: fala, kropki lub minimalny, po polsku lub angielsku.
+
+## Providerzy
+
+Plugin korzysta z kont połączonych przez `/connect` i nie zapisuje kluczy.
+
+| Provider | Mowa na tekst | Stan |
+| --- | --- | --- |
+| OpenRouter | Około 40 modeli, lista na żywo | Przetestowane |
+| Venice | Parakeet, xAI STT, Whisper, Scribe v2 | Przetestowane |
+| Lokalnie, Windows x64 | Parakeet TDT v3, Whisper | Przetestowany Parakeet |
+| OpenAI, Groq, Mistral, xAI z kluczem API | Ich modele mowy | Nieprzetestowane, brak klucza |
+| OpenCode Zen, płatne za zużycie (OpenCode Go tego nie obejmuje) | GPT Transcribe, Grok, Voxtral, Whisper | Napisane według dokumentacji, nieprzetestowane |
+| Google i inne z katalogu OpenCode | Przez API transkrypcji OpenCode | Nieprzetestowane |
+| Logowanie ChatGPT i xAI | Próbuje tego samego API mowy | Eksperymentalne, niepotwierdzone |
+| Claude | Brak: Claude nie przyjmuje dźwięku | Użyj go do korekty AI |
+
+## Prywatność
+
+- Nagrania są tylko w pamięci i nigdy nie trafiają na dysk.
+- Modele lokalne nie wysyłają dźwięku. Modele w chmurze wysyłają go tylko do wybranego providera.
+- Korekta AI wysyła tekst do wybranego modelu czatu.
+- Nic nie jest wysyłane ani pobierane, zanim wybierzesz model.
+
+## Systemy
+
+Przetestowane na Windows. Na Linuksie i macOS plugin używa `parec`, `arecord`, `sox` lub `ffmpeg` z modelami w chmurze;
+ta ścieżka nie była jeszcze testowana.

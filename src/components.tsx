@@ -1,0 +1,26 @@
+import type { Plugin } from "@opencode/plugin/tui"
+import { createSignal } from "solid-js"
+import type { Progress } from "./download.ts"
+import type { Translate } from "./i18n.ts"
+import { sizeLabel } from "./settings.ts"
+
+export function DownloadCard(props: { context: Plugin.Context; t: Translate; progress: Progress | undefined; cancel: () => void }) {
+  const [hovered, setHovered] = createSignal(false)
+  const theme = () => props.context.theme
+  const accent = () => theme().text.action?.primary?.base ?? theme().text.base
+  const ratio = () => props.progress?.total ? Math.min(1, props.progress.received / props.progress.total) : 0
+  const filled = () => Math.floor(ratio() * 30)
+  return (
+    <box flexDirection="column" paddingX={2} paddingY={1} gap={1}>
+      <text fg={theme().text.base}><b>{props.t("downloading")}</b> {props.progress?.label ?? ""}</text>
+      <text fg={accent()}>{"━".repeat(filled())}<span style={{ fg: theme().text.muted }}>{"─".repeat(30 - filled())}</span> {Math.round(ratio() * 100)}%</text>
+      <text fg={theme().text.muted}>{sizeLabel(props.progress?.received ?? 0)} / {sizeLabel(props.progress?.total ?? 0)}</text>
+      <box flexDirection="row">
+        <box paddingX={1} backgroundColor={hovered() ? theme().background?.raised?.max : theme().background?.raised?.high}
+          onMouseOver={() => setHovered(true)} onMouseOut={() => setHovered(false)} onMouseDown={event => { event.stopPropagation(); props.cancel() }}>
+          <text fg={theme().text.base}>{props.t("cancel")} <span style={{ fg: theme().text.muted }}>Esc</span></text>
+        </box>
+      </box>
+    </box>
+  )
+}

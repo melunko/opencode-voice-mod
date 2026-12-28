@@ -1,0 +1,6 @@
+node_modules/
+native/build/
+helper/bin/
+helper/obj/
+*.log
+*.tgz

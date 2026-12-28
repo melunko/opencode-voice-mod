@@ -1,0 +1,218 @@
+import { EventEmitter } from "node:events"
+import { BYTES_PER_SECOND, SpeechTrack, pcmWave, splitAudio, type Phrase } from "./audio.ts"
+import { LocalEngine, accelerator, engineInstalled, localSupported, modelInstalled } from "./local.ts"
+import { appendTranscript, PromptDraft, supportsInlinePreview, type PromptEditor } from "./prompt.ts"
+import { Recorder, type CaptureEvents } from "./recorder.ts"
+import { holdKey, isLocal, localID, normalizeSettings, previewModel, type Settings } from "./settings.ts"
+import { joinOverlap, normalizeTranscript } from "./transcript.ts"
+
+export interface VoiceState {
+  phase: "idle" | "recording" | "transcribing" | "polishing"
+  levels: number[]; seconds: number; loading: boolean; recovery: string
+  /** The model at work now, and whether it writes a preview. */
+  model: string; preview: boolean; test: boolean
+}
+type Variant = "info" | "success" | "warning" | "error"
+export interface VoiceHost {
+  settings(): Settings
+  target(): { editor: PromptEditor; route: string } | undefined
+  route(): string
+  transcribe(model: string, wav: Buffer, language: string, terms: string[], signal: AbortSignal): Promise<string>
+  refine(model: string, text: string, terms: string[], signal: AbortSignal): Promise<string>
+  submit(editor: PromptEditor): void
+  /** Dictionary keys or plain provider messages. */
+  notify(message: string, variant?: Variant, detail?: string): void
+}
+interface Capture {
+  settings: Settings; test: boolean; track: SpeechTrack; target?: { editor: PromptEditor; route: string }; draft?: PromptDraft
+  final: AbortController; live: AbortController
+  previewModel?: string; phrases: { text: string; order: number }[]; order: number; liveBusy: boolean; liveAt: number; failures: number
+  ending: boolean; send: boolean; released: boolean
+}
+const idle = { phase: "idle", levels: [] as number[], seconds: 0, loading: false, model: "", preview: false, test: false } satisfies Partial<VoiceState>
+export const gpuPreviewReady = (settings: Settings) => localSupported && accelerator(settings.acceleration) === "cuda" && modelInstalled("parakeet-tdt-v3") && engineInstalled("parakeet-tdt-v3", "cuda")
+
+export class VoiceController extends EventEmitter {
+  state: VoiceState = { ...idle, recovery: "" }
+  private capture?: Capture
+  private disposed = false
+  private readonly lifetime = new AbortController()
+  constructor(private readonly host: VoiceHost, private readonly recorder: Pick<Recorder, "prepare" | "start" | "stop" | "close"> = new Recorder(), private readonly engines = { final: new LocalEngine(), preview: new LocalEngine() }) { super() }
+
+  get targetEditor() { return this.capture?.target?.editor }
+  private update(value: Partial<VoiceState>) { this.state = { ...this.state, ...value }; if (!this.disposed) this.emit("state", this.state) }
+
+  /** Loads local models ahead of time. The microphone stays closed. */
+  warmup() {
+    if (this.disposed || this.capture) return
+    this.recorder.prepare()
+    const settings = normalizeSettings(this.host.settings())
+    const preview = previewModel(settings, gpuPreviewReady(settings))
+    if (!isLocal(settings.model)) this.engines.final.close()
+    if (!preview || !isLocal(preview) || preview === settings.model) this.engines.preview.close()
+    for (const model of new Set([settings.model, preview])) if (model && isLocal(model)) void this.ready(model, settings, this.lifetime.signal).catch(() => {})
+  }
+  private engine(model: string, settings: Settings) { return model === settings.model ? this.engines.final : this.engines.preview }
+  private ready(model: string, settings: Settings, signal: AbortSignal) { return this.engine(model, settings).ready(localID(model), accelerator(settings.acceleration), settings.language, signal) }
+
+  toggle(options: { test?: boolean; keyboard?: boolean } = {}) {
+    if (this.state.phase === "recording") {
+      // The key press that started the recording repeats until it is released.
+      if (options.keyboard && (this.capture!.settings.recordingMode === "hold" || !this.capture!.released)) return
+      return this.stop()
+    }
+    if (this.state.phase !== "idle") return
+    if (this.state.recovery) return this.host.notify("recoveryFirst", "warning")
+    const settings = normalizeSettings(this.host.settings())
+    // A click has no key to hold; other systems do not report key releases.
+    if (settings.recordingMode === "hold" && (!options.keyboard || process.platform !== "win32")) settings.recordingMode = "toggle"
+    const test = !!options.test
+    const target = this.host.target()
+    if (!test && !target) return this.host.notify("focusInput", "warning")
+    const watchesKey = !!options.keyboard && process.platform === "win32"
+    const capture: Capture = {
+      settings, test, track: new SpeechTrack(settings.threshold), target: test ? undefined : target,
+      draft: !test && target && supportsInlinePreview(target.editor) ? new PromptDraft(target.editor) : undefined,
+      final: new AbortController(), live: new AbortController(),
+      previewModel: test ? undefined : previewModel(settings, gpuPreviewReady(settings)),
+      phrases: [], order: 0, liveBusy: false, liveAt: 0, failures: 0, ending: false, send: false, released: !watchesKey,
+    }
+    const events: CaptureEvents = {
+      audio: chunk => this.audio(capture, chunk),
+      released: () => { capture.released = true; if (settings.recordingMode === "hold") this.stop() },
+      closed: error => void this.finish(capture, error),
+    }
+    try { this.recorder.start({ microphone: settings.microphone, key: watchesKey ? holdKey(settings.shortcut) ?? 0 : 0 }, events) }
+    catch (error) { return this.host.notify(message(error), "error") }
+    this.capture = capture
+    this.update({ ...idle, phase: "recording", levels: [], model: capture.previewModel ?? settings.model, preview: !!capture.previewModel, test })
+    const local = test ? [] : [...new Set([settings.model, capture.previewModel])].filter((model): model is string => !!model && isLocal(model))
+    if (local.length) {
+      this.update({ loading: true })
+      void Promise.allSettled(local.map(model => this.ready(model, settings, capture.final.signal))).then(() => { if (this.capture === capture) this.update({ loading: false }) })
+    }
+  }
+  /** send: also submits the message, when the user chose that for Enter. */
+  stop(send = false) {
+    const capture = this.capture
+    if (!capture || capture.ending) return
+    capture.ending = true
+    capture.send = send
+    this.recorder.stop()
+  }
+  cancel(reason?: string) {
+    const capture = this.capture
+    if (!capture) return
+    this.capture = undefined
+    capture.final.abort(); capture.live.abort()
+    capture.draft?.rollback()
+    this.recorder.stop()
+    this.update({ ...idle })
+    if (reason) this.host.notify(reason, "warning")
+    this.recorder.prepare()
+  }
+  private audio(capture: Capture, chunk: Buffer) {
+    if (this.capture !== capture) return
+    const { track, settings } = capture
+    for (const phrase of track.push(chunk)) this.preview(capture, phrase)
+    this.update({ levels: [...this.state.levels, track.level].slice(-24), seconds: track.seconds })
+    if (capture.ending) return
+    if (capture.test ? track.seconds >= 5 : settings.recordingMode === "silence" && (track.spoke ? track.silence * 1000 >= settings.silenceMs : track.seconds >= 15)) return this.stop()
+    // The next preview starts as soon as the last one is back, so a faster model means a livelier text.
+    const pause = capture.previewModel && isLocal(capture.previewModel) ? 0.2 : 0.5
+    if (capture.previewModel && !capture.liveBusy && track.seconds - capture.liveAt >= pause) { const phrase = track.current(); if (phrase) this.preview(capture, phrase) }
+  }
+  private preview(capture: Capture, phrase: Phrase) {
+    const model = capture.previewModel
+    if (!model || capture.ending || capture.failures > 1) return
+    const order = ++capture.order
+    if (!phrase.done) { capture.liveBusy = true; capture.liveAt = capture.track.seconds }
+    void this.transcribe(model, phrase.pcm, capture.settings, capture.live.signal).then(text => {
+      if (this.capture !== capture || capture.ending) return
+      capture.failures = 0
+      if ((capture.phrases[phrase.index]?.order ?? 0) > order) return // a newer, longer version is already shown
+      capture.phrases[phrase.index] = { text, order }
+      if (this.sameInput(capture)) capture.draft?.preview(this.previewText(capture))
+    }, error => {
+      // Say it once and stop asking: a missing credit or permission will not fix itself within one recording.
+      if (this.capture === capture && !capture.live.signal.aborted && ++capture.failures === 2) this.host.notify("previewFailed", "warning", message(error))
+    }).finally(() => { if (!phrase.done) capture.liveBusy = false })
+  }
+  private previewText(capture: Capture) { return Array.from(capture.phrases, phrase => phrase?.text ?? "").filter(Boolean).join(" ") }
+  private sameInput(capture: Capture) {
+    const current = this.host.target()
+    return !!capture.target && current?.editor === capture.target.editor && current.route === capture.target.route
+  }
+  private async finish(capture: Capture, error?: string) {
+    if (this.capture !== capture) return
+    capture.ending = true
+    capture.live.abort()
+    this.recorder.prepare()
+    const { settings, track } = capture
+    let written = false
+    try {
+      if (error) throw new Error(error)
+      if (capture.test) return this.host.notify(track.spoke ? "testHeard" : "testSilent", track.spoke ? "success" : "warning")
+      const pcm = track.recording()
+      if (pcm.length < BYTES_PER_SECOND / 5) { capture.draft?.rollback(); return this.host.notify("noSpeech", "warning") }
+      this.update({ phase: "transcribing", levels: [], model: settings.model, preview: false })
+      let text = await this.transcribe(settings.model, pcm, settings, capture.final.signal)
+      if (this.capture !== capture) return
+      if (!text) { capture.draft?.rollback(); return this.host.notify("noSpeech", "warning") }
+      if (settings.refine) {
+        if (this.sameInput(capture)) capture.draft?.preview(text)
+        this.update({ phase: "polishing", model: settings.refine })
+        text = await this.host.refine(settings.refine, text, settings.terms, capture.final.signal)
+          .catch(problem => { if (this.capture === capture) this.host.notify("refineFailed", "warning", message(problem)); return text })
+        if (this.capture !== capture) return
+      }
+      written = this.sameInput(capture) && (capture.draft ? capture.draft.commit(text) : appendTranscript(capture.target!.editor, text))
+      if (!written) { capture.draft?.rollback(); this.update({ recovery: text }); this.host.notify("inputChanged", "warning") }
+    } catch (problem) {
+      if (this.capture !== capture) return
+      // Never lose what was said: the preview stays when the final model fails.
+      const preview = this.previewText(capture)
+      const kept = !!preview && this.sameInput(capture) && !!capture.draft?.commit(preview)
+      if (!kept) { capture.draft?.rollback(); if (preview) this.update({ recovery: preview }) }
+      this.host.notify(kept ? "finalFailedKept" : message(problem), "error", kept ? message(problem) : undefined)
+    } finally {
+      if (this.capture === capture) { this.capture = undefined; this.update({ ...idle }) }
+      if (written && capture.send) this.host.submit(capture.target!.editor)
+    }
+  }
+  private async transcribe(model: string, pcm: Buffer, settings: Settings, signal: AbortSignal): Promise<string> {
+    if (isLocal(model)) await this.ready(model, settings, signal)
+    const parts = splitAudio(pcm)
+    const texts: string[] = []
+    let next = 0
+    // Minutes of a long recording are transcribed side by side; a local engine takes one at a time.
+    await Promise.all(Array.from({ length: isLocal(model) ? 1 : 4 }, async () => {
+      for (let index = next++; index < parts.length; index = next++) {
+        const bounded = AbortSignal.any([signal, AbortSignal.timeout(90000)])
+        const wav = pcmWave(parts[index]!)
+        texts[index] = isLocal(model) ? await this.engine(model, settings).transcribe(wav, settings.language, bounded) : await this.host.transcribe(model, wav, settings.language, settings.terms, bounded)
+      }
+    }))
+    return texts.map(normalizeTranscript).reduce(joinOverlap, "")
+  }
+  insertRecovery() {
+    const target = this.host.target()
+    if (!target || !this.state.recovery || !appendTranscript(target.editor, this.state.recovery)) return false
+    this.update({ recovery: "" })
+    return true
+  }
+  discardRecovery() { this.update({ recovery: "" }) }
+  routeChanged() { if (this.capture?.target && this.host.route() !== this.capture.target.route) this.cancel() }
+  close() {
+    this.disposed = true
+    this.lifetime.abort()
+    const capture = this.capture; this.capture = undefined
+    capture?.final.abort(); capture?.live.abort(); capture?.draft?.rollback()
+    this.recorder.close(); this.engines.final.close(); this.engines.preview.close(); this.removeAllListeners()
+  }
+}
+/** OpenCode's client throws plain objects, so this cannot rely on instanceof Error. */
+export function message(error: unknown): string {
+  const text = (error as { message?: unknown } | undefined)?.message
+  return typeof text === "string" && text ? text : "failed"
+}
