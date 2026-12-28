@@ -20,7 +20,7 @@ const en = {
   silenceTime: "Silence before stopping", silenceHint: "Seconds, from 0.4 to 10",
   sensitivity: "Microphone sensitivity", sensitivityAuto: "Automatic", sensitivityAutoHint: "Follows the background noise", sensitivityHigh: "High", sensitivityHighHint: "Quiet voice, quiet room", sensitivityMedium: "Medium", sensitivityLow: "Low", sensitivityLowHint: "Noisy room",
   acceleration: "Local models run on", gpu: "NVIDIA graphics card", cpu: "Processor",
-  test: "Test microphone", testHint: "5 seconds, nothing is sent", about: "About and privacy", discard: "Discard transcript", insertShort: "Insert transcript", retry: "Try the last recording again", again: "Bring back the waiting text or recording",
+  test: "Test microphone", testHint: "5 seconds, nothing is sent", about: "About and privacy", discard: "Discard what is waiting", insertShort: "Insert transcript", retry: "Try the last recording again", again: "Bring back the waiting text or recording",
   // First run and models
   setup: "How should speech become text?", setupCloud: "Cloud", setupConnectHint: "Connect an account with /connect first", setupLocal: "On this computer", setupLocalHint: "Offline and free, downloads {size}", setupManual: "Choose a model myself", setupManualHint: "All models from your connected accounts",
   noModels: "No connected account offers speech recognition. Add one with /connect, for example OpenRouter, Venice, OpenAI, Groq or xAI.",
@@ -63,7 +63,7 @@ const pl: Record<Key, string> = {
   silenceTime: "Cisza przed końcem", silenceHint: "Sekundy, od 0,4 do 10",
   sensitivity: "Czułość mikrofonu", sensitivityAuto: "Automatyczna", sensitivityAutoHint: "Dopasowuje się do szumu tła", sensitivityHigh: "Wysoka", sensitivityHighHint: "Cichy głos, ciche miejsce", sensitivityMedium: "Średnia", sensitivityLow: "Niska", sensitivityLowHint: "Głośne otoczenie",
   acceleration: "Modele lokalne działają na", gpu: "Karta graficzna NVIDIA", cpu: "Procesor",
-  test: "Test mikrofonu", testHint: "5 sekund, nic nie jest wysyłane", about: "Informacje i prywatność", discard: "Odrzuć tekst", insertShort: "Wstaw tekst", retry: "Spróbuj ponownie z ostatnim nagraniem", again: "Przywróć czekający tekst lub nagranie",
+  test: "Test mikrofonu", testHint: "5 sekund, nic nie jest wysyłane", about: "Informacje i prywatność", discard: "Odrzuć to, co czeka", insertShort: "Wstaw tekst", retry: "Spróbuj ponownie z ostatnim nagraniem", again: "Przywróć czekający tekst lub nagranie",
   setup: "Jak zamieniać mowę na tekst?", setupCloud: "Chmura", setupConnectHint: "Najpierw połącz konto przez /connect", setupLocal: "Na tym komputerze", setupLocalHint: "Offline i za darmo, pobiera {size}", setupManual: "Sam wybiorę model", setupManualHint: "Wszystkie modele z połączonych kont",
   noModels: "Żadne połączone konto nie oferuje rozpoznawania mowy. Dodaj je przez /connect, na przykład OpenRouter, Venice, OpenAI, Groq lub xAI.",
   onComputer: "Na tym komputerze", downloaded: "Pobrany", recommended: "Polecany", unrated: "bez oceny", points: "pkt",

@@ -24,7 +24,8 @@ Uruchom OpenCode ponownie, kliknij 🎤 albo naciśnij **Alt+V** i wybierz chmur
 Działa też w polu własnej odpowiedzi, gdy agent zadaje pytanie.
 
 To, co powiesz, nie ginie. Gdy model końcowy zawiedzie, podgląd zostaje, a `Alt+Shift+V` wysyła nagranie jeszcze raz,
-także do innego modelu, jeśli zmienisz go w `/voice`. Gdy wyjdziesz z rozmowy, tekst czeka na ten sam klawisz.
+także do innego modelu, jeśli zmienisz go w `/voice`. Zostaje w pamięci, dopóki się nie uda albo nie odrzucisz go w
+`/voice`. Gdy wyjdziesz z rozmowy, tekst czeka na ten sam klawisz.
 
 ## Ustawienia w `/voice`
 

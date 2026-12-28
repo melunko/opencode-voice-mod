@@ -11,8 +11,9 @@ export function settingsMenu(settings: Settings, t: Translate, language: Locale,
   const preview = settings.preview === "off" ? t("off") : settings.preview === "auto" ? `Auto${state.preview ? `: ${modelLabel(state.preview)}` : ""}` : modelLabel(settings.preview)
   return [
     { title: t("automatic"), value: "automatic", category: t("groupQuick"), footer: settings.automatic ? t("automaticOn") : t("automaticOff") },
-    ...(state.recovery ? [{ title: t("insertShort"), value: "insert" as const, category: t("groupPending") }, { title: t("discard"), value: "discard" as const, category: t("groupPending") }] : []),
+    ...(state.recovery ? [{ title: t("insertShort"), value: "insert" as const, category: t("groupPending") }] : []),
     ...(state.waiting ? [{ title: t("retry"), value: "retry" as const, category: t("groupPending"), footer: durationLabel(state.waiting) }] : []),
+    ...(state.recovery || state.waiting ? [{ title: t("discard"), value: "discard" as const, category: t("groupPending") }] : []),
     { title: t("model"), value: "model", category: t("groupText"), footer: settings.model ? modelLabel(settings.model) : t("choose") },
     { title: t("preview"), value: "preview", category: t("groupText"), footer: preview },
     { title: t("refine"), value: "refine", category: t("groupText"), footer: settings.refine ? modelLabel(settings.refine) : t("off") },

@@ -78,6 +78,45 @@ test("without a preview the recording still waits, also after giving up on a slo
   voice.retry(); await sleep(5); assert.equal(voice.state.phase, "transcribing"); voice.cancel(); assert.equal(voice.state.waiting, 1)
   voice.retry(); await sleep(5); answers.at(-1)!("Tekst."); await sleep(10); assert.equal(input.plainText, "Hej Tekst.")
 })
+/** The final model works or fails as told; the preview always works. */
+function moody(change: Partial<Settings> = {}) {
+  const mood = { answer: undefined as string | undefined }
+  return { mood, ...setup(change, { transcribe: async model => { if (model === "p/fast") return "szybki tekst"; if (mood.answer === undefined) throw new Error("HTTP 429"); return mood.answer } }) }
+}
+test("a new recording does not cost the one that still waits", async () => {
+  const { mood, voice, input, say } = moody()
+  voice.toggle(); say(2); voice.stop(); await sleep(10); assert.equal(voice.state.waiting, 2)
+  voice.toggle(); say(1); voice.cancel(); await sleep(5); assert.equal(voice.state.waiting, 2, "after Esc")
+  mood.answer = "Nowe."; voice.toggle(); say(1); voice.stop(); await sleep(10); assert.equal(voice.state.waiting, 2, "after another text")
+  mood.answer = "Stare."; voice.bringBack(); await sleep(10)
+  assert.match(input.plainText, /Nowe\. Stare\.$/); assert.equal(voice.state.waiting, 0)
+})
+test("another try never sends the message", async () => {
+  const { mood, voice, input, say, sent } = moody()
+  voice.toggle(); say(1); await sleep(5); voice.stop(true); await sleep(10); mood.answer = "Tekst."; voice.retry(); await sleep(10)
+  assert.equal(input.plainText, "Hej Tekst."); assert.equal(sent.length, 0)
+})
+test("an empty answer to another try keeps the recording, two silent models mean silence", async () => {
+  const { mood, voice, say } = moody({ preview: "off" })
+  voice.toggle(); say(1); voice.stop(); await sleep(10); mood.answer = ""; voice.retry(); await sleep(10); assert.equal(voice.state.waiting, 1)
+  const silent = setup({}, { transcribe: async () => "" }); silent.voice.toggle(); silent.say(1); await sleep(5); silent.voice.stop(); await sleep(10)
+  assert.deepEqual(silent.notes, ["noSpeech"]); assert.equal(silent.voice.state.waiting, 0)
+})
+test("after leaving and a failure one key brings the text once, not the preview and then the text", async () => {
+  const { mood, voice, input, say, move } = moody()
+  voice.toggle(); say(1); await sleep(5); move(); await sleep(10)
+  assert.equal(voice.state.recovery, "szybki tekst"); assert.equal(voice.state.waiting, 1)
+  mood.answer = "Tekst."; voice.bringBack(); await sleep(10)
+  assert.equal(input.plainText, "Hej Tekst."); assert.equal(voice.state.recovery, "")
+})
+test("a finished text that waits comes first and is never replaced", async () => {
+  const { mood, voice, input, say, move } = moody({ preview: "off" })
+  voice.toggle(); say(1); voice.stop(); await sleep(10)
+  mood.answer = "Gotowe."; voice.toggle(); say(1); move(); await sleep(10); assert.equal(voice.state.recovery, "Gotowe.")
+  assert.ok(voice.bringBack()); assert.equal(input.plainText, "Hej Gotowe."); assert.equal(voice.state.waiting, 1)
+  mood.answer = "Stare."; voice.bringBack(); await sleep(10); assert.equal(input.plainText, "Hej Gotowe. Stare."); assert.equal(voice.state.waiting, 0)
+  mood.answer = undefined; voice.toggle(); say(1); voice.stop(); await sleep(10); voice.discard(); assert.deepEqual([voice.state.waiting, voice.state.recovery], [0, ""])
+})
 test("an empty answer does not delete words the preview heard", async () => {
   const { voice, input, say, notes } = setup({}, { transcribe: async model => model === "p/fast" ? "szybki tekst" : "" })
   voice.toggle(); say(1); await sleep(5); voice.stop(); await sleep(10)

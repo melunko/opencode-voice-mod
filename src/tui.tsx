@@ -28,7 +28,7 @@ export default Plugin.define({
     const settings = () => normalizeSettings(stored)
     const language = () => locale(settings().ui)
     const t = (key: Key, values?: Record<string, string>) => translator(language())(key, values)
-    const named = (key: Key, values?: Record<string, string>) => t(key, { key: shortcutLabel(againShortcut(settings().shortcut)), ...values })
+    const named = (key: Key, values?: Record<string, string>) => t(key, { key: shortcutLabel(againShortcut(settings().shortcut) ?? "/voice"), ...values })
     const notify = (text: string, variant: "info" | "success" | "warning" | "error" = "info", detail?: string) =>
       ctx.ui.toast.show({ title: t("title"), message: explain(named, text) + (detail ? `\n${explain(named, detail)}` : ""), variant, duration: variant === "error" ? 8000 : 4000 })
     const guard = (run: () => Promise<unknown> | unknown) => () => { void Promise.resolve().then(run).catch(error => notify(message(error), "error")) }
@@ -226,7 +226,7 @@ export default Plugin.define({
       about: () => ctx.ui.dialog.alert({ title: t("about"), message: t("aboutBody", { version: manifest.version }) }),
       insert: () => undefined,
       retry: () => undefined,
-      discard: () => voice.discardRecovery(),
+      discard: () => voice.discard(),
     }
     let open = false
     async function menu() {
@@ -256,7 +256,7 @@ export default Plugin.define({
 
     ctx.keymap.layer(() => ({ mode: "global", priority: 10, commands: [
       { id: "voice-mod.settings", title: t("settings"), group: t("title"), palette: true, slash: { name: "voice" }, run: guard(menu) },
-      { id: "voice-mod.again", title: t("again"), group: t("title"), palette: true, bind: againShortcut(settings().shortcut), enabled: () => state.phase === "idle" && (!!state.recovery || state.waiting > 0), run: guard(() => state.recovery ? voice.insertRecovery() || notify("focusInput", "warning") : voice.retry()) },
+      { id: "voice-mod.again", title: t("again"), group: t("title"), palette: true, bind: againShortcut(settings().shortcut), enabled: () => state.phase === "idle" && (!!state.recovery || state.waiting > 0), run: () => { if (!voice.bringBack()) notify("focusInput", "warning") } },
       { id: "voice-mod.record", title: t("record"), group: t("title"), palette: true, bind: settings().shortcut, slash: { name: "voice-record" }, run: (_input, event) => { event?.preventDefault(); event?.stopPropagation(); if (event?.eventType === "repeat" || event?.repeated) return; guard(() => record(!!event))() } },
       { id: "voice-mod.cancel", title: t("cancelRecording"), bind: "escape", enabled: () => state.phase !== "idle", run: () => voice.cancel() },
     ] }))

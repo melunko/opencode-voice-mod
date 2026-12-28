@@ -72,9 +72,12 @@ async function installEngine(input: { release: string; acceleration: Accelerator
       child.on("error", reject); child.on("exit", code => code === 0 ? resolve() : reject(new Error(input.extractError)))
     })
     if (!await findExecutable(staged, input.executables)) throw new Error(input.missing)
-    await rm(directory, { recursive: true, force: true }) // without its marker it is what a crash left
-    await rename(staged, directory)
-    await writeFile(path.join(directory, ".verified"), input.engine.sha256)
+    await writeFile(path.join(staged, ".verified"), input.engine.sha256)
+    if (existsSync(path.join(directory, ".verified"))) await rm(staged, { recursive: true, force: true }) // another terminal was faster and may be using it
+    else {
+      await rm(directory, { recursive: true, force: true }) // without its marker it is what a crash left
+      await rename(staged, directory)
+    }
     await rm(archive, { force: true })
   } catch (error) { await rm(staged, { recursive: true, force: true }); throw error }
 }

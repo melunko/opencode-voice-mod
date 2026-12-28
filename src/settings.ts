@@ -78,8 +78,12 @@ export function sizeLabel(bytes: number) { return bytes >= 1e9 ? `${(bytes / 1e9
 export function durationLabel(value: number) { return `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(Math.floor(value % 60)).padStart(2, "0")}` }
 export function shortcutLabel(shortcut: string) { return shortcut.split("+").map(key => key.charAt(0).toUpperCase() + key.slice(1)).join("+") }
 
-/** The key that brings back what is waiting: Alt+Shift+V next to Alt+V. */
-export const againShortcut = (shortcut: string) => shortcut.includes("shift+") ? shortcut.replace("shift+", "") : shortcut.replace(/[^+]+$/, "shift+$&")
+/** The key that brings back what is waiting: Alt+Shift+V next to Alt+V. It only ever adds a modifier, so it can never be Ctrl+V or a letter. */
+export function againShortcut(shortcut: string): string | undefined {
+  const parts = shortcut.split("+"), key = parts.pop()!
+  const extra = ["shift", "alt", "ctrl"].find(name => !parts.includes(name))
+  return extra && [...["ctrl", "alt", "shift"].filter(name => name === extra || parts.includes(name)), key].join("+")
+}
 /** Previews need a short wait more than the last point of accuracy. Fastest useful model of each provider. */
 const fast = ["opencode/grok-voice-transcribe-2.0", "openrouter/microsoft/mai-transcribe-2.5", "groq/whisper-large-v3-turbo", "xai/grok-voice-transcribe-2.0", "venice/stt-xai-v1", "mistral/voxtral-mini-latest", "openai/gpt-transcribe"]
 /** Speech models from the best to the worst for this language; chat models are left out. */

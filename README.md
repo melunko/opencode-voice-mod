@@ -32,7 +32,8 @@ Restart OpenCode, click 🎤 or press **Alt+V**, and pick cloud or local. That i
 It also works in your own answer when the agent asks a question.
 
 What you said is not lost. When the final model fails, the preview stays and `Alt+Shift+V` sends the recording again,
-also to another model you choose in `/voice` meanwhile. When you leave the conversation, the text waits for the same key.
+also to another model you choose in `/voice` meanwhile. It stays in memory until that works or you discard it in
+`/voice`. When you leave the conversation, the text waits for the same key.
 
 ## What you can set in `/voice`
 

@@ -38,6 +38,8 @@ export class VoiceController extends EventEmitter {
   state: VoiceState = { ...idle, recovery: "", waiting: 0 }
   private capture?: Capture
   private failed?: Capture
+  /** The waiting text is only the preview of the kept recording. */
+  private rough = false
   private disposed = false
   private readonly lifetime = new AbortController()
   constructor(private readonly host: VoiceHost, private readonly recorder: Pick<Recorder, "prepare" | "start" | "stop" | "close"> = new Recorder(), private readonly engines = { final: new LocalEngine(), preview: new LocalEngine() }) { super() }
@@ -65,7 +67,7 @@ export class VoiceController extends EventEmitter {
       return this.stop()
     }
     if (this.state.phase !== "idle") return
-    if (this.state.recovery) return this.host.notify("recoveryFirst", "warning")
+    if (this.state.recovery && !this.rough) return this.host.notify("recoveryFirst", "warning")
     const settings = normalizeSettings(this.host.settings())
     // A click has no key to hold; other systems do not report key releases.
     if (settings.recordingMode === "hold" && (!options.keyboard || process.platform !== "win32")) settings.recordingMode = "toggle"
@@ -88,7 +90,6 @@ export class VoiceController extends EventEmitter {
     try { this.recorder.start({ microphone: settings.microphone, key: watchesKey ? holdKey(settings.shortcut) ?? 0 : 0 }, events) }
     catch (error) { return this.host.notify(message(error), "error") }
     this.capture = capture
-    if (!test) this.keep(undefined)
     this.update({ ...idle, phase: "recording", levels: [], model: capture.previewModel ?? settings.model, preview: !!capture.previewModel, test })
     const local = test ? [] : [...new Set([settings.model, capture.previewModel])].filter((model): model is string => !!model && isLocal(model))
     if (local.length) {
@@ -159,7 +160,8 @@ export class VoiceController extends EventEmitter {
     capture.ending = true
     capture.live.abort()
     this.recorder.prepare()
-    const { settings, track } = capture
+    const { settings, track, final: { signal } } = capture
+    const stale = () => this.capture !== capture || signal.aborted // given up, and perhaps already tried again
     const pcm = track.recording()
     const heard = !capture.test && pcm.length >= BYTES_PER_SECOND / 5
     let written = false
@@ -169,32 +171,34 @@ export class VoiceController extends EventEmitter {
       if (!heard) { capture.draft?.rollback(); return this.host.notify("noSpeech", "warning") }
       if (error) this.host.notify(error, "warning") // the microphone gave up, but what it caught is worth the text
       this.update({ phase: "transcribing", levels: [], model: settings.model, preview: false })
-      let text = await this.transcribe(settings.model, pcm, settings, capture.final.signal)
-      if (this.capture !== capture) return
+      let text = await this.transcribe(settings.model, pcm, settings, signal)
+      if (stale()) return
       if (!text) {
-        if (track.spoke && this.previewText(capture)) throw new Error("emptyAnswer") // the other model did hear words
+        // Nothing from two models is silence. Nothing from one, after a voice was heard, may be its mistake.
+        const agreed = capture.previewModel && capture.failures < 2 && !this.previewText(capture)
+        if (capture.again || (track.spoke && !agreed)) throw new Error("emptyAnswer")
         capture.draft?.rollback(); return this.host.notify("noSpeech", "warning")
       }
       if (settings.refine) {
         if (this.sameInput(capture)) capture.draft?.preview(text)
         this.update({ phase: "polishing", model: settings.refine })
-        text = await this.host.refine(text, settings, capture.final.signal)
-          .catch(problem => { if (this.capture === capture) this.host.notify("refineFailed", "warning", message(problem)); return text })
-        if (this.capture !== capture) return
+        text = await this.host.refine(text, settings, signal)
+          .catch(problem => { if (!stale()) this.host.notify("refineFailed", "warning", message(problem)); return text })
+        if (stale()) return
       }
       written = this.sameInput(capture) && (capture.draft ? capture.draft.commit(text) : appendTranscript(capture.target!.editor, text))
-      if (!written) { capture.draft?.rollback(); this.update({ recovery: text }); this.host.notify("inputChanged", "warning") }
+      if (!written) { capture.draft?.rollback(); this.wait(text, false); this.host.notify("inputChanged", "warning") }
     } catch (problem) {
-      if (this.capture !== capture) return
+      if (stale()) return
       // Never lose what was said: the preview stays in the field and the recording in memory, until a new one starts.
       const preview = this.previewText(capture)
       const kept = !!preview && this.sameInput(capture) && !!capture.draft?.preview(preview)
-      if (!kept) { capture.draft?.rollback(); capture.draft = undefined; if (preview) this.update({ recovery: preview }) }
+      if (!kept) { capture.draft?.rollback(); capture.draft = undefined; if (preview) this.wait(preview, true) }
       if (!heard) return this.host.notify(message(problem), "error")
       this.keep(capture)
       this.host.notify(kept ? "finalFailedKept" : "finalFailed", "error", message(problem))
     } finally {
-      if (this.capture === capture) { this.capture = undefined; this.update({ ...idle }) }
+      if (!stale()) { this.capture = undefined; this.update({ ...idle }) }
       if (written && capture.send) this.host.submit(capture.target!.editor)
     }
   }
@@ -217,10 +221,24 @@ export class VoiceController extends EventEmitter {
   insertRecovery() {
     const target = this.host.target()
     if (!target || !this.state.recovery || !appendTranscript(target.editor, this.state.recovery)) return false
+    this.rough = false
     this.update({ recovery: "" })
     return true
   }
-  discardRecovery() { this.update({ recovery: "" }) }
+  discard() { this.rough = false; this.update({ recovery: "" }); this.keep(undefined) }
+  /** Keeps a text that has no place to go. A finished one is never replaced, only added to. */
+  private wait(text: string, rough: boolean) {
+    const finished = this.rough ? "" : this.state.recovery
+    if (rough && finished) return
+    this.rough = rough
+    this.update({ recovery: finished ? `${finished} ${text}` : text })
+  }
+  /** One key for whatever waits: a finished text goes in, a recording without one is tried again. */
+  bringBack() {
+    if (this.state.recovery && !this.rough) return this.insertRecovery()
+    this.retry()
+    return true
+  }
   private keep(capture: Capture | undefined) {
     this.failed = capture
     this.update({ waiting: capture?.track.seconds ?? 0 })
@@ -230,10 +248,11 @@ export class VoiceController extends EventEmitter {
     const capture = this.failed
     if (!capture || this.capture) return
     this.keep(undefined)
-    this.update({ recovery: "" }) // its preview, which the better text replaces
+    if (this.rough) { this.rough = false; this.update({ recovery: "" }) } // its preview, which the better text replaces
     capture.settings = normalizeSettings(this.host.settings())
     capture.final = new AbortController()
     capture.again = true
+    capture.send = false // whatever is in the field now was not meant to be sent
     if (!this.sameInput(capture)) { capture.target = this.host.target(); capture.draft = undefined }
     this.capture = capture
     void this.finish(capture)

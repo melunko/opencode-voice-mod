@@ -32,7 +32,7 @@ test("automatic setup picks the languages and leaves personal settings alone", (
 test("one provider that fails cannot hide the others from automatic setup", () => {
   assert.deepEqual(candidates(["a/x/1", "a/x/2", "a/y/3", "b/1", "a/4", "c/1", "b/2", "b/3"]), ["a/x/1", "a/x/2", "b/1", "c/1", "b/2"])
 })
-test("the second key sits next to the first", () => { assert.deepEqual(["alt+v", "f8", "alt+shift+v"].map(againShortcut), ["alt+shift+v", "shift+f8", "alt+v"]) })
+test("the second key sits next to the first", () => { assert.deepEqual(["alt+v", "f8", "ctrl+shift+v", "alt+shift+v", "ctrl+alt+shift+v"].map(againShortcut), ["alt+shift+v", "shift+f8", "ctrl+alt+shift+v", "ctrl+alt+shift+v", undefined]) })
 test("the local model knows the language it is chosen for", () => {
   assert.equal(localModelFor("pl").id, "parakeet-tdt-v3"); assert.equal(localModelFor("ja").id, "large-v3-turbo")
 })
