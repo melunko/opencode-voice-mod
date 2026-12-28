@@ -8,7 +8,7 @@ export interface CloudModel {
   /** Why the model cannot be used: a key of the UI dictionary, so the reason is shown in the user's language. */
   reason: "" | "subscriptionNoAudio" | "noKey" | "disabled"
 }
-export interface TranscribeInput { model: string; audio: string; language: string; terms?: string[] }
+export interface TranscribeInput { model: string; audio: string; language: string; second?: string; terms?: string[] }
 
 type Auth = "key" | "oauth" | undefined
 type ModelLike = { id: string; modelID: string; name: string; type?: string; package?: string; enabled: boolean; capabilities: { input: readonly string[]; output: readonly string[] } }
@@ -71,6 +71,7 @@ const keyterms = /^(elevenlabs|x-ai|deepgram|inworld|assemblyai|google\/gemini|o
 export async function transcribeCloud(ctx: Plugin.Context, model: CloudModel, input: TranscribeInput, signal: AbortSignal): Promise<string> {
   if (!model.available) throw new Error(`${model.name}: ${model.reason}`)
   const language = input.language === "auto" ? undefined : input.language
+  const second = language && input.second !== language ? input.second : undefined
   const terms = (input.terms ?? []).slice(0, 100)
   if (model.adapter === "native") {
     const result = await ctx.experimental.generate.transcription({
@@ -87,7 +88,7 @@ export async function transcribeCloud(ctx: Plugin.Context, model: CloudModel, in
   const { data: provider } = await ctx.provider.get({ providerID: model.providerID })
   const family = provider.canonical || provider.id
   const baseURL = endpoint(known[family]?.baseURL ?? openrouterURL, provider.settings?.baseURL)
-  const send = async (withTerms: boolean) => {
+  const send = async (withTerms: boolean, language?: string) => {
     const headers: Record<string, string> = { ...provider.headers, Authorization: `Bearer ${token}` }
     let body: FormData | string
     let url = `${baseURL}/audio/transcriptions`
@@ -97,7 +98,9 @@ export async function transcribeCloud(ctx: Plugin.Context, model: CloudModel, in
     } else {
       body = new FormData()
       body.append("model", model.modelID)
-      if (language) body.append(model.modelID === "gpt-transcribe" ? "languages[]" : "language", language)
+      // Only this model takes several languages; the others follow the main one and keep foreign words by themselves.
+      if (model.modelID === "gpt-transcribe") { for (const code of [language, language && second]) if (code) body.append("languages[]", code) }
+      else if (language) body.append("language", language)
       if (model.adapter === "xai") { url = `${baseURL}/stt`; if (withTerms) for (const term of terms) body.append("keyterm", term.slice(0, 50)) }
       else {
         body.append("response_format", "json")
@@ -109,9 +112,9 @@ export async function transcribeCloud(ctx: Plugin.Context, model: CloudModel, in
     }
     return fetch(url, { method: "POST", headers, body, signal, redirect: "error" })
   }
-  let response = await send(terms.length > 0)
-  // A refused vocabulary must not lose the dictation; a 400 is not billed.
-  if (response.status === 400 && terms.length) response = await send(false)
+  let response = await send(terms.length > 0, language)
+  // A refused vocabulary or language must not lose the dictation; a 400 is not billed.
+  if (response.status === 400 && (terms.length || language)) response = await send(false)
   if (!response.ok) throw new Error(`${provider.name || model.providerID}: HTTP ${response.status}${await detail(response)}`)
   return ((await response.json() as { text?: string }).text ?? "").trim()
 }

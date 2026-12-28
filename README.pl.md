@@ -20,11 +20,14 @@ Uruchom OpenCode ponownie, kliknij 🎤 albo naciśnij **Alt+V** i wybierz chmur
 | `Esc` | Anuluje i przywraca wiadomość |
 | `/voice` | Ustawienia |
 
+Działa też w polu własnej odpowiedzi, gdy agent zadaje pytanie.
+
 ## Ustawienia w `/voice`
 
 - **Ustaw wszystko automatycznie**: sprawdza połączonych providerów sekundą sztucznego dźwięku i wybiera najdokładniejszy model, który odpowiada. Sprawdza ponownie, gdy połączysz kolejnego providera.
 - **Tekst końcowy** i **Podgląd na żywo**: dwa niezależne modele. Podgląd *automatyczny* używa modelu lokalnego na karcie NVIDIA, a bez niej najszybszego modelu wybranego providera.
 - **Korekta AI**: dowolny model czatu połączony w OpenCode, także z subskrypcji Claude, ChatGPT i Gemini, poprawia interpunkcję i przekręcone terminy.
+- **Język mowy** i **Dodatkowy język**: podaj język, w którym mówisz, i ten, z którego wtrącasz słowa.
 - **Moje słowa**: nazwy i terminy, które modele mają rozpoznawać.
 - **Tryb nagrywania**: naciśnięcie, przytrzymanie (Windows) albo koniec po ciszy. Czułość dopasowuje się do szumu tła.
 - **Wygląd**: fala, kropki lub minimalny, po polsku lub angielsku.
@@ -43,6 +46,13 @@ Plugin korzysta z kont połączonych przez `/connect` i nie zapisuje kluczy.
 | Google i inne z katalogu OpenCode | Przez API transkrypcji OpenCode | Nieprzetestowane |
 | Logowanie ChatGPT i xAI | Próbuje tego samego API mowy | Eksperymentalne, niepotwierdzone |
 | Claude | Brak: Claude nie przyjmuje dźwięku | Użyj go do korekty AI |
+
+## Ranking modeli
+
+Listy modeli pokazują punkty, czas do pierwszego tekstu i prędkość. Zmierzono je 28 grudnia 2026 z Polski: 109 sekund
+polskiego czytanego przez cztery osoby (Multilingual LibriSpeech) i cztery polskie zdania z angielskimi terminami. Dla
+innych języków punkty to dokładność po angielsku według [Artificial Analysis](https://artificialanalysis.ai/speech-to-text/non-streaming).
+To mały test z jednego dnia, więc punkt czy dwa nic nie znaczą. Modele nowsze lub niezmierzone są pod rankingiem.
 
 ## Prywatność
 

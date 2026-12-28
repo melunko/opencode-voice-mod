@@ -24,7 +24,7 @@ async function request(provider: string, modelID: string, replies: Response[], t
   globalThis.fetch = (async (url: string, init: RequestInit) => { calls.push({ url, init }); return replies.shift()! }) as typeof fetch
   const ctx = { integration: { connection: { active: async () => ({}), resolve: async () => ({ type: "key", key: "TEST" }) } }, provider: { get: async () => ({ data: { id: provider, name: provider } }) } }
   const model = modelsForProvider({ id: provider, name: provider }, [speech(modelID)], "key").find(item => item.modelID === modelID) as CloudModel
-  try { return { calls, text: await transcribeCloud(ctx as never, model, { model: model.id, audio: "UklGRg==", language: "pl", terms }, new AbortController().signal).catch(error => String(error)) } }
+  try { return { calls, text: await transcribeCloud(ctx as never, model, { model: model.id, audio: "UklGRg==", language: "pl", second: "en", terms }, new AbortController().signal).catch(error => String(error)) } }
   finally { globalThis.fetch = original }
 }
 const ok = () => Response.json({ text: " cześć " })
@@ -34,12 +34,12 @@ test("each provider gets the request format it documents", async () => {
   assert.deepEqual(JSON.parse(router.calls[0]!.init.body as string), { model: "openai/gpt-transcribe", input_audio: { data: "UklGRg==", format: "wav" }, language: "pl", keyterms: ["Supabase"] })
   const venice = await request("venice", "stt-xai-v1", [ok()]); assert.equal(venice.calls[0]!.url, "https://api.venice.ai/api/v1/audio/transcriptions")
   const zen = await request("opencode", "gpt-transcribe", [ok()], ["Supabase"]); assert.equal(zen.calls[0]!.url, "https://opencode.ai/inference/openai/v1/audio/transcriptions"); assert.equal((zen.calls[0]!.init.body as FormData).get("keywords[]"), "Supabase")
-  const openai = await request("openai", "gpt-transcribe", [ok()]); assert.equal((openai.calls[0]!.init.body as FormData).get("languages[]"), "pl")
+  const openai = await request("openai", "gpt-transcribe", [ok()]); assert.deepEqual((openai.calls[0]!.init.body as FormData).getAll("languages[]"), ["pl", "en"])
   const xai = await request("xai", "grok-voice-transcribe-2.0", [ok()]); assert.equal(xai.calls[0]!.url, "https://api.x.ai/v1/stt"); assert.equal([...(xai.calls[0]!.init.body as FormData).keys()].at(-1), "file")
 })
 test("a refused vocabulary is retried once without it, other errors are shown without secrets", async () => {
   const retried = await request("openrouter", "openai/gpt-transcribe", [new Response("{}", { status: 400 }), ok()], ["x"])
-  assert.equal(retried.calls.length, 2); assert.equal(retried.text, "cześć")
+  assert.equal(retried.calls.length, 2); assert.equal(retried.text, "cześć"); assert.ok(!(retried.calls[1]!.init.body as string).includes("language"))
   const failed = await request("openrouter", "openai/gpt-transcribe", [Response.json({ error: { message: "Insufficient credits" } }, { status: 402 })])
   assert.equal(failed.calls.length, 1); assert.match(failed.text, /HTTP 402 · Insufficient credits/); assert.ok(!failed.text.includes("TEST"))
 })

@@ -1,6 +1,6 @@
 {
   "name": "opencode-voice-mod",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "type": "module",
   "description": "Voice dictation for the OpenCode terminal: instant live preview, accurate final text, OpenRouter, Venice, OpenAI, Groq, xAI, Mistral, Gemini and offline models.",
   "keywords": ["opencode", "opencode-plugin", "voice", "dictation", "speech-to-text", "openrouter", "venice", "whisper", "parakeet", "polish"],

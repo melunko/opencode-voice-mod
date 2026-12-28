@@ -28,11 +28,14 @@ Restart OpenCode, click 🎤 or press **Alt+V**, and pick cloud or local. That i
 | `Esc` | Cancel and restore the message |
 | `/voice` | Settings |
 
+It also works in your own answer when the agent asks a question.
+
 ## What you can set in `/voice`
 
 - **Set everything automatically**: tries your connected providers with a second of generated sound and picks the most accurate model that answers. It checks again when you connect another provider.
 - **Final text** and **Live preview**: two independent models. *Automatic* preview uses a local model on an NVIDIA card, otherwise the fastest model of the provider you already chose.
 - **AI correction**: any chat model connected in OpenCode, including Claude, ChatGPT and Gemini subscriptions, fixes punctuation and misheard terms.
+- **Speech language** and **Second language**: name the language you speak and the one whose words you mix in.
 - **My words**: names and terms the models should recognise.
 - **Recording mode**: press, hold (Windows) or stop after silence. Sensitivity follows the background noise.
 - **Appearance**: wave, dots or minimal, in English or Polish.
@@ -52,19 +55,23 @@ The plugin uses the accounts you connected with `/connect` and stores no keys.
 | ChatGPT and xAI sign-in | Tries the same speech API | Experimental, not confirmed |
 | Claude | None: Claude does not accept audio | Use it for AI correction |
 
-## Model choice
+## Model ranking
 
-Measured once with one synthetic Polish sentence containing English terms, so treat it as a hint, not a ranking.
+The model lists show points, the wait for the first text and the speed. They were measured on 28 December 2026 from
+Poland: 109 seconds of Polish read by four people (Multilingual LibriSpeech) and four Polish sentences with English
+terms. For other languages the points are the English accuracy published by
+[Artificial Analysis](https://artificialanalysis.ai/speech-to-text/non-streaming). It is a small test from one day, so a
+point or two means nothing. Models that are newer or were not measured are listed below the ranking.
 
-| Model | 4 s preview | Errors in the sentence |
-| --- | --- | --- |
-| Local Parakeet TDT v3 on an RTX 4080 SUPER | 21–35 ms | "commit" misheard |
-| OpenRouter Voxtral Mini Transcribe 3.1 | 400 ms | none |
-| OpenRouter Grok STT 2.0 | 420 ms | none |
-| OpenRouter GPT Transcribe | 470 ms | none |
-| Venice xAI STT | 710 ms | none |
+| Final text | Polish | English words kept | First text |
+| --- | --- | --- | --- |
+| Scribe v2, OpenRouter | 97.6% | 100% | 0.6 s |
+| MAI-Transcribe 2.5, OpenRouter | 96% | 100% | 0.4 s |
+| Scribe v3, OpenRouter | 98% | 94% | 0.7 s |
+| GPT Transcribe, OpenRouter | 95.2% | 94% | 0.7 s |
+| Parakeet TDT v3, local on an RTX 4080 SUPER | 93.3% | 69% | 0.04 s |
 
-A cloud preview sends the current phrase about twice a second. For typical models that costs a fraction of a cent per minute.
+AI correction raised a 91.8% transcript to 98.2% with Claude Sonnet 5.6 (2.4 s) and to 97.6% with GPT-6.2 Sol (1.6 s).
 
 ## Privacy
 

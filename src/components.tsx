@@ -1,7 +1,9 @@
 import type { Plugin } from "@opencode/plugin/tui"
-import { createSignal } from "solid-js"
+import { createSignal, For } from "solid-js"
+import { waveColor, type ComposerColors } from "./composer.ts"
 import type { Progress } from "./download.ts"
 import type { Translate } from "./i18n.ts"
+import type { IndicatorText } from "./indicator.ts"
 import { sizeLabel } from "./settings.ts"
 
 export function DownloadCard(props: { context: Plugin.Context; t: Translate; progress: Progress | undefined; cancel: () => void }) {
@@ -21,6 +23,18 @@ export function DownloadCard(props: { context: Plugin.Context; t: Translate; pro
           <text fg={theme().text.base}>{props.t("cancel")} <span style={{ fg: theme().text.muted }}>Esc</span></text>
         </box>
       </box>
+    </box>
+  )
+}
+/** The recording status for fields that have no model row to replace. */
+export function StatusRow(props: { text: IndicatorText; colors: ComposerColors; recording: boolean }) {
+  const live = () => props.recording ? props.colors.recording : props.colors.accent
+  return (
+    <box flexDirection="row" gap={1} height={1} paddingX={2}>
+      <text fg={live()}>●</text>
+      <text fg={props.colors.text}>{props.text.label}</text>
+      <text fg={live()}><For each={[...props.text.meter]}>{symbol => <span style={{ fg: props.recording ? waveColor(symbol, props.colors) : live() }}>{symbol}</span>}</For></text>
+      <text fg={props.colors.muted}>{[props.text.detail, props.text.keys].filter(Boolean).join("  ")}</text>
     </box>
   )
 }

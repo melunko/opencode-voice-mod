@@ -1,8 +1,9 @@
 import type { DialogSelectOption } from "@opencode/plugin/tui/context"
 import { languageName, type Locale, type Translate } from "./i18n.ts"
+import type { Rating } from "./ranking.ts"
 import { modelLabel, shortcutLabel, type Settings } from "./settings.ts"
 
-export type Setting = "automatic" | "model" | "preview" | "refine" | "language" | "terms" | "microphone" | "mode" | "shortcut" | "enter" | "style" | "ui" | "silence" | "sensitivity" | "acceleration" | "test" | "about" | "insert" | "discard"
+export type Setting = "automatic" | "model" | "preview" | "refine" | "language" | "second" | "terms" | "microphone" | "mode" | "shortcut" | "enter" | "style" | "ui" | "silence" | "sensitivity" | "acceleration" | "test" | "about" | "insert" | "discard"
 /** Every row is a short name with its current value on the right, so the menu reads like a summary. */
 export function settingsMenu(settings: Settings, t: Translate, language: Locale, state: { recovery: boolean; preview?: string; local: boolean }): DialogSelectOption<Setting>[] {
   const mode = { toggle: t("toggleShort"), hold: t("holdShort"), silence: t("silenceShort") }[settings.recordingMode]
@@ -15,6 +16,7 @@ export function settingsMenu(settings: Settings, t: Translate, language: Locale,
     { title: t("preview"), value: "preview", category: t("groupText"), footer: preview },
     { title: t("refine"), value: "refine", category: t("groupText"), footer: settings.refine ? modelLabel(settings.refine) : t("off") },
     { title: t("language"), value: "language", category: t("groupText"), footer: settings.language === "auto" ? t("auto") : languageName(settings.language, language) },
+    { title: t("second"), value: "second", category: t("groupText"), footer: settings.second ? languageName(settings.second, language) : t("none") },
     { title: t("terms"), value: "terms", category: t("groupText"), footer: String(settings.terms.length) },
     { title: t("microphone"), value: "microphone", category: t("groupRecording"), footer: settings.microphone || t("systemDefault") },
     { title: t("mode"), value: "mode", category: t("groupRecording"), footer: mode },
@@ -28,6 +30,12 @@ export function settingsMenu(settings: Settings, t: Translate, language: Locale,
     { title: t("test"), value: "test", category: t("groupMore"), footer: "5 s" },
     { title: t("about"), value: "about", category: t("groupMore") },
   ]
+}
+/** "97 pkt · 0,6 s · 13×", or that nobody measured it. */
+export function ratingLabel(value: Rating | undefined, t: Translate, language: Locale): string {
+  if (!value) return t("unrated")
+  const seconds = value.ms === undefined ? undefined : (value.ms / 1000).toLocaleString(language, { maximumFractionDigits: value.ms < 100 ? 2 : 1 })
+  return [`${value.points} ${t("points")}`, ...(seconds ? [`${seconds} s`] : []), ...(value.speed ? [`${value.speed}×`] : [])].join(" · ")
 }
 /** Text columns inside a large OpenCode dialog, which is 88 wide or as wide as the terminal allows. */
 export const dialogColumns = (terminal: number) => Math.min(88, terminal - 2) - 8

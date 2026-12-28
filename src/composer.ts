@@ -1,8 +1,15 @@
-import { BoxRenderable, TextRenderable, isRenderable, type CliRenderer, type RGBA } from "@opentui/core"
+import { BoxRenderable, RGBA, StyledText, TextRenderable, fg, isRenderable, type CliRenderer } from "@opentui/core"
 import { isPromptEditor, type PromptEditor } from "./prompt.ts"
-import type { IndicatorText } from "./indicator.ts"
+import { loudness, type IndicatorText } from "./indicator.ts"
 
 export interface ComposerColors { accent: RGBA; text: RGBA; muted: RGBA; recording: RGBA }
+
+const blend = (from: RGBA, to: RGBA, part: number) => RGBA.fromValues(from.r + (to.r - from.r) * part, from.g + (to.g - from.g) * part, from.b + (to.b - from.b) * part, 1)
+/** Quiet parts stay calm and loud ones glow. */
+export function waveColor(symbol: string, colors: ComposerColors): RGBA {
+  const level = loudness(symbol)
+  return level < 0.4 ? blend(colors.muted, colors.accent, level / 0.4) : blend(colors.accent, colors.recording, (level - 0.4) / 0.6)
+}
 
 /** OpenCode composer compatibility boundary.
  * No public slot covers the row with the agent and model. While recording, this hides that row next to the
@@ -47,7 +54,7 @@ export class ComposerStatus {
     const text = this.view.text((this.wrapper?.width || this.renderer.terminalWidth - 12) - 6)
     const content = ["●", text.label, text.meter, text.detail, text.keys]
     const color = [recording ? colors.recording : colors.accent, colors.text, recording ? colors.recording : colors.accent, colors.muted, colors.muted]
-    this.parts.forEach((part, index) => { part.content = content[index]!; part.visible = !!content[index]; part.fg = color[index]! })
+    this.parts.forEach((part, index) => { part.content = index === 2 && recording ? new StyledText([...content[2]!].map(symbol => fg(waveColor(symbol, colors))(symbol))) : content[index]!; part.visible = !!content[index]; part.fg = color[index]! })
     // OpenCode may refresh the hidden row while recording; it returns with its latest values.
     if (this.original && !this.original.isDestroyed) this.original.visible = false
   }

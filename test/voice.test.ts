@@ -23,7 +23,7 @@ function setup(change: Partial<Settings> = {}, host: Partial<VoiceHost> = {}) {
   const engine = { ready: async () => {}, transcribe: async () => "", close() {} }
   const voice = new VoiceController({
     settings: () => ({ ...defaults, model: "p/final", preview: "p/fast", ...change }), target: () => ({ editor: input, route }), route: () => route,
-    transcribe: async model => { calls.push(model); return model === "p/fast" ? "szybki tekst" : "Dokładny tekst." }, refine: async (_model, text) => text.toUpperCase(),
+    transcribe: async model => { calls.push(model); return model === "p/fast" ? "szybki tekst" : "Dokładny tekst." }, refine: async text => text.toUpperCase(),
     submit: value => sent.push(value), notify: text => notes.push(text), ...host,
   }, recorder, { final: engine, preview: engine } as never)
   return { voice, input, notes, calls, sent, say: (seconds: number) => events.audio(voiced(seconds)), hush: (seconds: number) => events.audio(Buffer.alloc(seconds * BYTES_PER_SECOND)), move: () => { route = "session:2"; voice.routeChanged() } }

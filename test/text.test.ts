@@ -40,6 +40,7 @@ test("the status row never exceeds its width", () => {
     }
   }
   assert.equal(meter("wave", [0, 1], 4), "▁▁▁█"); assert.equal(meter("dots", [1], 9), "●●●●●")
+  assert.equal(meter("wave", undefined, 12, 3).length, 12); assert.notEqual(meter("wave", undefined, 12, 3), meter("wave", undefined, 12, 5))
 })
 test("language names and automatic interface language", () => {
   for (const ui of locales) for (const code of languages) assert.notEqual(languageName(code, ui).toLowerCase(), code)

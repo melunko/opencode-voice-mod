@@ -17,8 +17,8 @@ export interface VoiceHost {
   settings(): Settings
   target(): { editor: PromptEditor; route: string } | undefined
   route(): string
-  transcribe(model: string, wav: Buffer, language: string, terms: string[], signal: AbortSignal): Promise<string>
-  refine(model: string, text: string, terms: string[], signal: AbortSignal): Promise<string>
+  transcribe(model: string, wav: Buffer, settings: Settings, signal: AbortSignal): Promise<string>
+  refine(text: string, settings: Settings, signal: AbortSignal): Promise<string>
   submit(editor: PromptEditor): void
   /** Dictionary keys or plain provider messages. */
   notify(message: string, variant?: Variant, detail?: string): void
@@ -27,7 +27,7 @@ interface Capture {
   settings: Settings; test: boolean; track: SpeechTrack; target?: { editor: PromptEditor; route: string }; draft?: PromptDraft
   final: AbortController; live: AbortController
   previewModel?: string; phrases: { text: string; order: number }[]; order: number; liveBusy: boolean; liveAt: number; failures: number
-  ending: boolean; send: boolean; released: boolean
+  ending: boolean; send: boolean; released: boolean; bar: number
 }
 const idle = { phase: "idle", levels: [] as number[], seconds: 0, loading: false, model: "", preview: false, test: false } satisfies Partial<VoiceState>
 export const gpuPreviewReady = (settings: Settings) => localSupported && accelerator(settings.acceleration) === "cuda" && modelInstalled("parakeet-tdt-v3") && engineInstalled("parakeet-tdt-v3", "cuda")
@@ -75,7 +75,7 @@ export class VoiceController extends EventEmitter {
       draft: !test && target && supportsInlinePreview(target.editor) ? new PromptDraft(target.editor) : undefined,
       final: new AbortController(), live: new AbortController(),
       previewModel: test ? undefined : previewModel(settings, gpuPreviewReady(settings)),
-      phrases: [], order: 0, liveBusy: false, liveAt: 0, failures: 0, ending: false, send: false, released: !watchesKey,
+      phrases: [], order: 0, liveBusy: false, liveAt: 0, failures: 0, ending: false, send: false, released: !watchesKey, bar: -1,
     }
     const events: CaptureEvents = {
       audio: chunk => this.audio(capture, chunk),
@@ -115,7 +115,13 @@ export class VoiceController extends EventEmitter {
     if (this.capture !== capture) return
     const { track, settings } = capture
     for (const phrase of track.push(chunk)) this.preview(capture, phrase)
-    this.update({ levels: [...this.state.levels, track.level].slice(-24), seconds: track.seconds })
+    // One bar is a tenth of a second, so the wave shows the last few words and not just the current sound.
+    const levels = [...this.state.levels]
+    const bar = Math.floor(track.seconds * 10)
+    if (bar === capture.bar) levels.push(Math.max(levels.pop() ?? 0, track.level))
+    else levels.push(track.level)
+    capture.bar = bar
+    this.update({ levels: levels.slice(-36), seconds: track.seconds })
     if (capture.ending) return
     if (capture.test ? track.seconds >= 5 : settings.recordingMode === "silence" && (track.spoke ? track.silence * 1000 >= settings.silenceMs : track.seconds >= 15)) return this.stop()
     // The next preview starts as soon as the last one is back, so a faster model means a livelier text.
@@ -162,7 +168,7 @@ export class VoiceController extends EventEmitter {
       if (settings.refine) {
         if (this.sameInput(capture)) capture.draft?.preview(text)
         this.update({ phase: "polishing", model: settings.refine })
-        text = await this.host.refine(settings.refine, text, settings.terms, capture.final.signal)
+        text = await this.host.refine(text, settings, capture.final.signal)
           .catch(problem => { if (this.capture === capture) this.host.notify("refineFailed", "warning", message(problem)); return text })
         if (this.capture !== capture) return
       }
@@ -190,7 +196,7 @@ export class VoiceController extends EventEmitter {
       for (let index = next++; index < parts.length; index = next++) {
         const bounded = AbortSignal.any([signal, AbortSignal.timeout(90000)])
         const wav = pcmWave(parts[index]!)
-        texts[index] = isLocal(model) ? await this.engine(model, settings).transcribe(wav, settings.language, bounded) : await this.host.transcribe(model, wav, settings.language, settings.terms, bounded)
+        texts[index] = isLocal(model) ? await this.engine(model, settings).transcribe(wav, settings.language, bounded) : await this.host.transcribe(model, wav, settings, bounded)
       }
     }))
     return texts.map(normalizeTranscript).reduce(joinOverlap, "")

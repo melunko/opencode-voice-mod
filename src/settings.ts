@@ -1,3 +1,5 @@
+import { byRating } from "./ranking.ts"
+
 export type RecordingMode = "toggle" | "hold" | "silence"
 export type Style = "wave" | "dots" | "minimal"
 /** Models are "provider/model", or "@local/model" for one that runs on this computer. */
@@ -12,6 +14,8 @@ export interface Settings {
   /** Chat model that corrects the final text, or empty. */
   refine: string
   language: string
+  /** A language whose words slip into the main one, or empty. */
+  second: string
   terms: string[]
   microphone: string
   shortcut: string
@@ -25,7 +29,7 @@ export interface Settings {
   ui: "auto" | "en" | "pl"
 }
 export const defaults: Settings = {
-  version: 2, automatic: "", model: "", preview: "auto", refine: "", language: "auto", terms: [],
+  version: 2, automatic: "", model: "", preview: "auto", refine: "", language: "auto", second: "", terms: [],
   microphone: "", shortcut: "alt+v", recordingMode: "toggle", enter: "insert", acceleration: "auto",
   silenceMs: 1800, threshold: 0, style: "wave", ui: "auto",
 }
@@ -38,6 +42,7 @@ export function normalizeSettings(value: Partial<Settings>): Settings {
     version: 2, automatic: text(value.automatic, ""),
     model: text(value.model, ""), preview: text(value.preview, "auto") || "auto", refine: text(value.refine, ""),
     language: pick(value.language, ["auto", ...languages], "auto"),
+    second: value.second === value.language ? "" : pick(value.second, ["", ...languages], ""),
     terms: Array.isArray(value.terms) ? parseTerms(value.terms.join(",")) : [],
     microphone: text(value.microphone, ""),
     shortcut: holdKey(text(value.shortcut, "")) ? value.shortcut! : defaults.shortcut,
@@ -73,19 +78,20 @@ export function sizeLabel(bytes: number) { return bytes >= 1e9 ? `${(bytes / 1e9
 export function durationLabel(value: number) { return `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(Math.floor(value % 60)).padStart(2, "0")}` }
 export function shortcutLabel(shortcut: string) { return shortcut.split("+").map(key => key.charAt(0).toUpperCase() + key.slice(1)).join("+") }
 
-/** Both lists were ordered by measuring Polish speech with English terms: README, "Model choice". */
-const fast = ["opencode/grok-voice-transcribe-2.0", "openrouter/x-ai/grok-stt-2.0", "openrouter/mistralai/voxtral-mini-transcribe-3-1", "openrouter/nvidia/nemotron-3.5-transcribe", "groq/whisper-large-v3-turbo", "xai/grok-voice-transcribe-2.0", "venice/stt-xai-v1", "mistral/voxtral-mini-latest", "openai/gpt-transcribe"]
-const accurate = ["opencode/gpt-transcribe", "openrouter/openai/gpt-transcribe", "openrouter/elevenlabs/scribe-v3", "openai/gpt-transcribe", "xai/grok-voice-transcribe-2.0", "venice/stt-xai-v1", "groq/whisper-large-v3", "mistral/voxtral-mini-latest"]
-export const isFast = (model: string) => fast.includes(model)
-export const isAccurate = (model: string) => accurate.includes(model)
-/** Speech models from the most to the least accurate; unknown ones come last and chat models are left out. */
-export function rankModels(available: readonly { id: string; chat: boolean }[]): string[] {
-  const ids = available.filter(model => !model.chat).map(model => model.id)
-  return [...accurate.filter(id => ids.includes(id)), ...ids.filter(id => !accurate.includes(id))]
+/** Previews need a short wait more than the last point of accuracy. Fastest useful model of each provider. */
+const fast = ["opencode/grok-voice-transcribe-2.0", "openrouter/x-ai/grok-stt-2.0", "groq/whisper-large-v3-turbo", "xai/grok-voice-transcribe-2.0", "venice/stt-xai-v1", "mistral/voxtral-mini-latest", "openai/gpt-transcribe"]
+/** Speech models from the best to the worst for this language; chat models are left out. */
+export function rankModels(available: readonly { id: string; chat: boolean }[], language: string): string[] {
+  return available.filter(model => !model.chat).map(model => model.id).sort(byRating(language))
 }
 /** What automatic setup decides. Shortcut, microphone, look and the Enter key stay as the user set them. */
-export const automaticChoices = { preview: "auto", refine: "", language: "auto", threshold: 0, acceleration: "auto" } as const satisfies Partial<Settings>
-export const isAutomatic = (key: keyof Settings) => key === "model" || key in automaticChoices
+export function automaticChoices(system = Intl.DateTimeFormat().resolvedOptions().locale) {
+  const spoken = system.slice(0, 2).toLowerCase()
+  const language = languages.includes(spoken) ? spoken : "auto"
+  // Naming the language helps most models, and programmers everywhere drop English words into their own language.
+  return { preview: "auto", refine: "", language, second: language === "auto" || language === "en" ? "" : "en", threshold: 0, acceleration: "auto" } satisfies Partial<Settings>
+}
+export const isAutomatic = (key: keyof Settings) => key === "model" || key in automaticChoices()
 const parakeetLanguages = ["auto", "pl", "en", "de", "fr", "es", "it", "pt", "nl", "cs", "sk", "uk", "ru", "sv", "da", "fi", "hu", "ro", "el"]
 /** "auto" prefers the local model when a GPU can run it (about 30 ms, free). Otherwise it stays with the provider
  * already chosen, so audio never goes to a second company by surprise. */

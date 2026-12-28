@@ -25,17 +25,17 @@ export default Plugin.define({
       transcribe: async (value, request) => {
         const input = value as TranscribeInput
         try {
-          if (!/^(auto|[a-z]{2})$/.test(input.language)) return request.error("operation_failed", "Unknown speech language", {})
+          if (!/^(auto|[a-z]{2})$/.test(input.language) || !/^([a-z]{2})?$/.test(input.second ?? "")) return request.error("operation_failed", "Unknown speech language", {})
           const model = (await models()).find(item => item.id === input.model)
           if (!model) return request.error("operation_failed", `${input.model} is no longer available. Choose another model in /voice.`, {})
           return { text: await transcribeCloud(ctx, model, input, AbortSignal.any([request.signal, AbortSignal.timeout(90000)])) }
         } catch (error) { return request.error("operation_failed", message(error), {}) }
       },
       refine: async (value, request) => {
-        const input = value as { model: string; text: string; terms?: string[] }
+        const input = value as { model: string; text: string; languages?: string[]; terms?: string[] }
         const slash = input.model.indexOf("/")
         try {
-          const result = await ctx.experimental.generate.text({ model: { providerID: input.model.slice(0, slash), id: input.model.slice(slash + 1) }, prompt: refinePrompt(input.text, input.terms) }, { signal: AbortSignal.any([request.signal, AbortSignal.timeout(15000)]) })
+          const result = await ctx.experimental.generate.text({ model: { providerID: input.model.slice(0, slash), id: input.model.slice(slash + 1) }, prompt: refinePrompt(input.text, input.terms, input.languages) }, { signal: AbortSignal.any([request.signal, AbortSignal.timeout(15000)]) })
           return { text: acceptRefined(input.text, result.text) }
         } catch (error) { return request.error("operation_failed", message(error), {}) }
       },

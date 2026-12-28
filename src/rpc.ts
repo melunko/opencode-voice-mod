@@ -16,6 +16,7 @@ export const VoiceRPC = Rpc.define({
           model: { type: "string", maxLength: 256 },
           audio: { type: "string", maxLength: 5400000 },
           language: { type: "string", maxLength: 4 },
+          second: { type: "string", maxLength: 4 },
           terms: { type: "array", maxItems: 100, items: { type: "string", maxLength: 80 } },
         },
       },
@@ -27,6 +28,7 @@ export const VoiceRPC = Rpc.define({
         properties: {
           model: { type: "string", maxLength: 256 },
           text: { type: "string", maxLength: 100000 },
+          languages: { type: "array", maxItems: 2, items: { type: "string", maxLength: 4 } },
           terms: { type: "array", maxItems: 100, items: { type: "string", maxLength: 80 } },
         },
       },

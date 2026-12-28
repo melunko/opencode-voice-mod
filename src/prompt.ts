@@ -14,10 +14,13 @@ export interface PromptEditor {
   setSelection?(start: number, end: number): void
   deleteSelection?(): boolean
 }
+/** The field for your own answer when the agent asks a question. It has no owner or role. */
+export function isAnswerEditor(value: unknown): boolean {
+  return (value as Partial<PromptEditor> | null)?.traits?.status === "ANSWER"
+}
 export function isPromptEditor(value: unknown): value is PromptEditor {
   const editor = value as Partial<PromptEditor> | null
-  return !!editor && editor.traits?.owner === "opencode" && editor.traits?.role === "prompt"
-    && editor.traits.status !== "SHELL" && !editor.isDestroyed
+  return !!editor && (editor.traits?.owner === "opencode" && editor.traits.role === "prompt" && editor.traits.status !== "SHELL" || isAnswerEditor(editor)) && !editor.isDestroyed
     && typeof editor.insertText === "function" && typeof editor.gotoBufferEnd === "function"
     && typeof editor.plainText === "string"
 }

@@ -1,4 +1,5 @@
 import test from "node:test"
+import { correctionRating, rating } from "../src/ranking.ts"
 import assert from "node:assert/strict"
 import { defaults, holdKey, localModels, normalizeSettings, parseTerms, previewModel, automaticChoices, isAutomatic, rankModels } from "../src/settings.ts"
 
@@ -17,15 +18,23 @@ test("automatic preview: local on a GPU, otherwise the same provider", () => {
   assert.equal(previewModel({ ...settings, model: "@local/small" }), "@local/small")
   assert.equal(previewModel({ ...settings, preview: "off" }, true), undefined)
 })
-test("automatic setup tries accurate speech models first and never chat models", () => {
-  assert.deepEqual(rankModels([{ id: "a/chat", chat: true }, { id: "x/new", chat: false }, { id: "venice/stt-xai-v1", chat: false }, { id: "openrouter/openai/gpt-transcribe", chat: false }]), ["openrouter/openai/gpt-transcribe", "venice/stt-xai-v1", "x/new"])
-  assert.deepEqual(rankModels([{ id: "a/chat", chat: true }]), [])
+test("automatic setup tries the best rated speech models first and never chat models", () => {
+  assert.deepEqual(rankModels([{ id: "a/chat", chat: true }, { id: "x/new", chat: false }, { id: "openrouter/x-ai/grok-stt-2.0", chat: false }, { id: "openrouter/elevenlabs/scribe-v2", chat: false }], "pl"), ["openrouter/elevenlabs/scribe-v2", "openrouter/x-ai/grok-stt-2.0", "x/new"])
+  assert.deepEqual(rankModels([{ id: "a/chat", chat: true }], "pl"), [])
 })
-test("automatic setup leaves personal settings alone", () => {
+test("automatic setup picks the languages and leaves personal settings alone", () => {
+  assert.deepEqual([automaticChoices("pl-PL").language, automaticChoices("pl-PL").second], ["pl", "en"])
+  assert.deepEqual([automaticChoices("en-US").language, automaticChoices("en-US").second], ["en", ""])
+  assert.deepEqual([automaticChoices("eo").language, automaticChoices("eo").second], ["auto", ""])
   for (const key of ["shortcut", "microphone", "recordingMode", "enter", "style", "ui", "terms"] as const) assert.ok(!isAutomatic(key), key)
-  assert.ok(isAutomatic("model") && isAutomatic("preview"))
-  const value = normalizeSettings({ ...defaults, shortcut: "f8", ...automaticChoices, model: "p/m", automatic: "on:p" })
-  assert.deepEqual([value.shortcut, value.model, value.preview, value.automatic], ["f8", "p/m", "auto", "on:p"])
+  assert.equal(normalizeSettings({ language: "pl", second: "pl" }).second, "", "the same language twice means one language")
+})
+test("ratings know the language, the provider and what was never measured", () => {
+  assert.deepEqual(rating("openrouter/elevenlabs/scribe-v2", "pl"), { points: 98, ms: 612, speed: 13 })
+  assert.equal(rating("openrouter/elevenlabs/scribe-v2", "en")!.points, 98)
+  assert.deepEqual(rating("opencode/gpt-transcribe", "pl"), { points: 95 }, "speed was measured at another provider")
+  assert.equal(rating("x/new", "pl"), undefined)
+  assert.equal(correctionRating("anthropic/claude-sonnet-5-6")!.points, correctionRating("openrouter/anthropic/claude-sonnet-5.6")!.points)
 })
 test("own words are cleaned and limited", () => { assert.deepEqual(parseTerms(" Supabase, Tailwind;Supabase\n<b>x "), ["Supabase", "Tailwind", "b x"]); assert.equal(parseTerms(Array.from({ length: 300 }, (_, i) => `w${i}`).join()).length, 100) })
 test("downloads are pinned to a checksum", () => { for (const model of localModels) assert.match(model.sha256, /^[a-f0-9]{64}$/) })
