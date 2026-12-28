@@ -1,6 +1,8 @@
 const en = {
   title: "Voice", settings: "Voice: settings", record: "Voice: start / finish", insert: "Voice: insert transcript", cancelRecording: "Voice: cancel",
   // Settings
+  groupQuick: "Quick setup", automatic: "Set everything automatically", automaticOn: "On", automaticOff: "Off", automaticHint: "The best model of your connected accounts",
+  automaticTesting: "Checking your providers…", automaticDone: "Final text: {model}\nPreview: {preview}\n{key} to dictate",
   groupText: "Speech to text", groupRecording: "Recording", groupLook: "Appearance", groupMore: "More", groupPending: "Waiting transcript",
   model: "Final text", modelHint: "Writes the text you send", choose: "Choose a model",
   preview: "Live preview", previewHint: "Fast text while you speak", auto: "Automatic", off: "Off",
@@ -19,7 +21,7 @@ const en = {
   acceleration: "Local models run on", gpu: "NVIDIA graphics card", cpu: "Processor",
   test: "Test microphone", testHint: "5 seconds, nothing is sent", about: "About and privacy", discard: "Discard transcript", insertShort: "Insert transcript",
   // First run and models
-  setup: "How should speech become text?", setupCloud: "Cloud", setupCloudHint: "Ready now, audio goes to {provider}", setupConnectHint: "Connect an account with /connect first", setupLocal: "On this computer", setupLocalHint: "Offline and free, downloads {size}", setupManual: "Choose a model myself", setupManualHint: "All models from your connected accounts",
+  setup: "How should speech become text?", setupCloud: "Cloud", setupConnectHint: "Connect an account with /connect first", setupLocal: "On this computer", setupLocalHint: "Offline and free, downloads {size}", setupManual: "Choose a model myself", setupManualHint: "All models from your connected accounts",
   noModels: "No connected account offers speech recognition. Add one with /connect, for example OpenRouter, Venice, OpenAI, Groq or xAI.",
   onComputer: "On this computer", downloaded: "Downloaded", recommended: "Recommended", fastTag: "Fast", chatTag: "Chat model, slower",
   subscription: "Subscription, experimental", subscriptionNoAudio: "Needs an API key: this sign-in has no speech access", noKey: "Not connected with a key", disabled: "Provider is disabled",
@@ -40,6 +42,8 @@ const en = {
 export type Key = keyof typeof en
 const pl: Record<Key, string> = {
   title: "Głos", settings: "Głos: ustawienia", record: "Głos: start / koniec", insert: "Głos: wstaw tekst", cancelRecording: "Głos: anuluj",
+  groupQuick: "Szybki start", automatic: "Ustaw wszystko automatycznie", automaticOn: "Włączone", automaticOff: "Wyłączone", automaticHint: "Najlepszy model z połączonych kont",
+  automaticTesting: "Sprawdzam Twoich providerów…", automaticDone: "Tekst końcowy: {model}\nPodgląd: {preview}\n{key}, aby dyktować",
   groupText: "Mowa na tekst", groupRecording: "Nagrywanie", groupLook: "Wygląd", groupMore: "Więcej", groupPending: "Oczekujący tekst",
   model: "Tekst końcowy", modelHint: "Zapisuje tekst, który wysyłasz", choose: "Wybierz model",
   preview: "Podgląd na żywo", previewHint: "Szybki tekst w trakcie mówienia", auto: "Automatycznie", off: "Wyłączony",
@@ -57,7 +61,7 @@ const pl: Record<Key, string> = {
   sensitivity: "Czułość mikrofonu", sensitivityAuto: "Automatyczna", sensitivityAutoHint: "Dopasowuje się do szumu tła", sensitivityHigh: "Wysoka", sensitivityHighHint: "Cichy głos, ciche miejsce", sensitivityMedium: "Średnia", sensitivityLow: "Niska", sensitivityLowHint: "Głośne otoczenie",
   acceleration: "Modele lokalne działają na", gpu: "Karta graficzna NVIDIA", cpu: "Procesor",
   test: "Test mikrofonu", testHint: "5 sekund, nic nie jest wysyłane", about: "Informacje i prywatność", discard: "Odrzuć tekst", insertShort: "Wstaw tekst",
-  setup: "Jak zamieniać mowę na tekst?", setupCloud: "Chmura", setupCloudHint: "Działa od razu, dźwięk trafia do {provider}", setupConnectHint: "Najpierw połącz konto przez /connect", setupLocal: "Na tym komputerze", setupLocalHint: "Offline i za darmo, pobiera {size}", setupManual: "Sam wybiorę model", setupManualHint: "Wszystkie modele z połączonych kont",
+  setup: "Jak zamieniać mowę na tekst?", setupCloud: "Chmura", setupConnectHint: "Najpierw połącz konto przez /connect", setupLocal: "Na tym komputerze", setupLocalHint: "Offline i za darmo, pobiera {size}", setupManual: "Sam wybiorę model", setupManualHint: "Wszystkie modele z połączonych kont",
   noModels: "Żadne połączone konto nie oferuje rozpoznawania mowy. Dodaj je przez /connect, na przykład OpenRouter, Venice, OpenAI, Groq lub xAI.",
   onComputer: "Na tym komputerze", downloaded: "Pobrany", recommended: "Polecany", fastTag: "Szybki", chatTag: "Model czatu, wolniejszy",
   subscription: "Subskrypcja, eksperymentalne", subscriptionNoAudio: "Wymaga klucza API: to logowanie nie daje dostępu do mowy", noKey: "Brak połączenia kluczem", disabled: "Provider jest wyłączony",

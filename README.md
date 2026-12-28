@@ -30,6 +30,7 @@ Restart OpenCode, click 🎤 or press **Alt+V**, and pick cloud or local. That i
 
 ## What you can set in `/voice`
 
+- **Set everything automatically**: tries your connected providers with a second of generated sound and picks the most accurate model that answers. It checks again when you connect another provider.
 - **Final text** and **Live preview**: two independent models. *Automatic* preview uses a local model on an NVIDIA card, otherwise the fastest model of the provider you already chose.
 - **AI correction**: any chat model connected in OpenCode, including Claude, ChatGPT and Gemini subscriptions, fixes punctuation and misheard terms.
 - **My words**: names and terms the models should recognise.

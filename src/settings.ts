@@ -3,6 +3,8 @@ export type Style = "wave" | "dots" | "minimal"
 /** Models are "provider/model", or "@local/model" for one that runs on this computer. */
 export interface Settings {
   version: 2
+  /** The connected providers that automatic setup last looked at, or empty when the user decides. */
+  automatic: string
   /** Writes the final text. Empty until the first setup, so nothing is uploaded without a choice. */
   model: string
   /** Writes the text while speaking: "auto", "off" or a model. */
@@ -23,7 +25,7 @@ export interface Settings {
   ui: "auto" | "en" | "pl"
 }
 export const defaults: Settings = {
-  version: 2, model: "", preview: "auto", refine: "", language: "auto", terms: [],
+  version: 2, automatic: "", model: "", preview: "auto", refine: "", language: "auto", terms: [],
   microphone: "", shortcut: "alt+v", recordingMode: "toggle", enter: "insert", acceleration: "auto",
   silenceMs: 1800, threshold: 0, style: "wave", ui: "auto",
 }
@@ -33,7 +35,7 @@ export function normalizeSettings(value: Partial<Settings>): Settings {
   const text = (item: unknown, fallback: string) => typeof item === "string" ? item : fallback
   const number = (item: unknown, min: number, max: number, fallback: number) => typeof item === "number" && Number.isFinite(item) ? Math.max(min, Math.min(max, item)) : fallback
   return {
-    version: 2,
+    version: 2, automatic: text(value.automatic, ""),
     model: text(value.model, ""), preview: text(value.preview, "auto") || "auto", refine: text(value.refine, ""),
     language: pick(value.language, ["auto", ...languages], "auto"),
     terms: Array.isArray(value.terms) ? parseTerms(value.terms.join(",")) : [],
@@ -76,9 +78,14 @@ const fast = ["opencode/grok-voice-transcribe-2.0", "openrouter/x-ai/grok-stt-2.
 const accurate = ["opencode/gpt-transcribe", "openrouter/openai/gpt-transcribe", "openrouter/elevenlabs/scribe-v3", "openai/gpt-transcribe", "xai/grok-voice-transcribe-2.0", "venice/stt-xai-v1", "groq/whisper-large-v3", "mistral/voxtral-mini-latest"]
 export const isFast = (model: string) => fast.includes(model)
 export const isAccurate = (model: string) => accurate.includes(model)
-export function suggestModel(available: readonly { id: string; chat: boolean }[]): string | undefined {
-  return accurate.find(id => available.some(model => model.id === id)) ?? available.find(model => !model.chat)?.id
+/** Speech models from the most to the least accurate; unknown ones come last and chat models are left out. */
+export function rankModels(available: readonly { id: string; chat: boolean }[]): string[] {
+  const ids = available.filter(model => !model.chat).map(model => model.id)
+  return [...accurate.filter(id => ids.includes(id)), ...ids.filter(id => !accurate.includes(id))]
 }
+/** What automatic setup decides. Shortcut, microphone, look and the Enter key stay as the user set them. */
+export const automaticChoices = { preview: "auto", refine: "", language: "auto", threshold: 0, acceleration: "auto" } as const satisfies Partial<Settings>
+export const isAutomatic = (key: keyof Settings) => key === "model" || key in automaticChoices
 const parakeetLanguages = ["auto", "pl", "en", "de", "fr", "es", "it", "pt", "nl", "cs", "sk", "uk", "ru", "sv", "da", "fi", "hu", "ro", "el"]
 /** "auto" prefers the local model when a GPU can run it (about 30 ms, free). Otherwise it stays with the provider
  * already chosen, so audio never goes to a second company by surprise. */

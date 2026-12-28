@@ -4,6 +4,7 @@ import { isRenderable } from "@opentui/core"
 import { createEffect, createSignal } from "solid-js"
 import { createStore } from "solid-js/store"
 import manifest from "../package.json" with { type: "json" }
+import { pcmWave } from "./audio.ts"
 import type { CloudModel } from "./cloud.ts"
 import { DownloadCard } from "./components.tsx"
 import { ComposerStatus } from "./composer.ts"
@@ -16,7 +17,7 @@ import { ContextMicDock, micColors } from "./mic-button.ts"
 import { isPromptEditor } from "./prompt.ts"
 import { listMicrophones, recorderProblem } from "./recorder.ts"
 import { VoiceRPC } from "./rpc.ts"
-import { defaults, holdKey, isAccurate, isFast, isLocal, languages, localID, localModels, normalizeSettings, parseTerms, previewModel, shortcutLabel, sizeLabel, suggestModel, type Settings } from "./settings.ts"
+import { defaults, holdKey, isAccurate, isFast, isLocal, languages, localID, localModels, normalizeSettings, parseTerms, automaticChoices, isAutomatic, modelLabel, previewModel, rankModels, shortcutLabel, sizeLabel, type Settings } from "./settings.ts"
 import { gpuPreviewReady, message, VoiceController } from "./voice.ts"
 
 export default Plugin.define({
@@ -67,7 +68,7 @@ export default Plugin.define({
 
     // Settings
     async function set<K extends keyof Settings>(key: K, value: Settings[K]) {
-      await update(draft => { Object.assign(draft, normalizeSettings({ ...draft, [key]: value })) })
+      await update(draft => { Object.assign(draft, normalizeSettings({ ...draft, [key]: value, ...(isAutomatic(key) ? { automatic: "" } : {}) })) })
       if (["model", "preview", "acceleration", "language"].includes(key)) voice.warmup()
     }
     function select<Value>(title: string, options: readonly DialogSelectOption<Value>[], current?: Value) {
@@ -114,18 +115,47 @@ export default Plugin.define({
       await set(role, choice)
       if (role === "preview" && model) await ctx.ui.dialog.alert({ title: t("preview"), message: t("previewCost") })
     }
+    const describe = (model: string) => isLocal(model) ? modelLabel(model) : `${modelLabel(model)} (${providerName(model.split("/")[0]!)})`
+    let checking = false
+    /** Tries the connected providers with a second of generated sound and takes the most accurate model that answers,
+     * so an expired sign-in or an empty account is never chosen. asked: the user is waiting for the result. */
+    async function automatic(asked: boolean) {
+      if (checking || state.phase !== "idle") return
+      checking = true
+      try {
+        const cloud = (await cloudModels()).filter(model => model.available)
+        const providers = `on:${[...new Set(cloud.map(model => model.providerID))].sort().join(",")}`
+        if (!asked && providers === settings().automatic) return
+        if (asked) notify("automaticTesting")
+        const sound = Buffer.alloc(32000)
+        for (let i = 0; i < sound.length; i += 2) sound.writeInt16LE(Math.round(Math.sin(i / 25) * 3000), i)
+        const audio = pcmWave(sound).toString("base64")
+        const candidates = rankModels(cloud).slice(0, 6)
+        const answers = await Promise.all(candidates.map(model => rpc.transcribe({ model, audio, language: "auto", terms: [] }, { location: location(), signal: AbortSignal.timeout(10000) }).then(() => true, () => false)))
+        let model = candidates.find((_model, index) => answers[index])
+        // Without a question on screen, a lost connection must not replace settings that worked.
+        if (!model && !asked) return
+        if (!model && localSupported && await ensureLocal(localModels[0]!.id)) model = `@local/${localModels[0]!.id}`
+        if (!model) { if (!localSupported) await ctx.ui.dialog.alert({ title: t("automatic"), message: t("noModels") }); return }
+        if (disposed) return
+        await update(draft => { Object.assign(draft, normalizeSettings({ ...draft, ...automaticChoices, model, automatic: providers })) })
+        voice.warmup()
+        const current = settings()
+        notify(t("automaticDone", { model: describe(model), preview: describe(previewModel(current, gpuPreviewReady(current))!), key: shortcutLabel(current.shortcut) }), "success")
+      } finally { checking = false }
+    }
     /** The first press of the microphone. Nothing is uploaded or downloaded before this choice. */
     async function setup() {
-      const suggestion = suggestModel((await cloudModels().catch(() => [])).filter(model => model.available))
+      const suggestion = rankModels((await cloudModels().catch(() => [])).filter(model => model.available))[0]
       if (!suggestion && !localSupported) return void await ctx.ui.dialog.alert({ title: t("title"), message: t("noModels") })
       const local = localModels[0]!
       const choice = await select<"cloud" | "local" | "manual" | "connect">(t("setup"), [
-        ...(suggestion ? [{ title: t("setupCloud"), value: "cloud" as const, description: t("setupCloudHint", { provider: providerName(suggestion.split("/")[0]!) }), footer: t("recommended") }] : [{ title: t("setupCloud"), value: "connect" as const, description: t("setupConnectHint") }]),
+        ...(suggestion ? [{ title: t("setupCloud"), value: "cloud" as const, description: t("automaticHint"), footer: t("recommended") }] : [{ title: t("setupCloud"), value: "connect" as const, description: t("setupConnectHint") }]),
         ...(localSupported ? [{ title: t("setupLocal"), value: "local" as const, description: t("setupLocalHint", { size: sizeLabel(local.bytes) }), footer: modelInstalled(local.id) ? t("downloaded") : undefined }] : []),
         { title: t("setupManual"), value: "manual" as const, description: t("setupManualHint") },
       ])
       if (choice === "connect") return void await ctx.ui.dialog.alert({ title: t("setupCloud"), message: t("noModels") })
-      if (choice === "cloud") await set("model", suggestion!)
+      if (choice === "cloud") return automatic(true)
       else if (choice === "local") { if (!await ensureLocal(local.id)) return; await set("model", `@local/${local.id}`) }
       else if (choice === "manual") await chooseModel("model")
       if (settings().model) notify(t("downloadDone", { key: shortcutLabel(settings().shortcut) }), "success")
@@ -148,6 +178,7 @@ export default Plugin.define({
       if (value !== undefined) await set(key, value)
     }
     const actions: Record<Setting, () => Promise<unknown> | unknown> = {
+      automatic: () => automatic(true),
       model: () => chooseModel("model"),
       preview: () => chooseModel("preview"),
       refine: chooseRefine,
@@ -215,6 +246,7 @@ export default Plugin.define({
       }
     })
     const stopEvents = ctx.data.listen(({ details: event }) => {
+      if (settings().automatic && (event.type === "credential.updated" || event.type === "credential.switched")) void automatic(false).catch(() => {})
       if (event.type !== "session.inbox.enqueued") return
       const sessionID = (event.data as { sessionID?: string }).sessionID
       if (!sessionID || route() === `session:${sessionID}`) voice.cancel()
@@ -225,6 +257,7 @@ export default Plugin.define({
       return null
     } })
     voice.warmup()
+    if (settings().automatic) void automatic(false).catch(() => {})
     return () => { disposed = true; download?.abort(); stopEvents(); removeSlot(); mic.close(); voice.close(); composer.close() }
   },
 })
