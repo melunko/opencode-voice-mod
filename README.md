@@ -57,21 +57,25 @@ The plugin uses the accounts you connected with `/connect` and stores no keys.
 
 ## Model ranking
 
-The model lists show points, the wait for the first text and the speed. They were measured on 28 December 2026 from
-Poland: 109 seconds of Polish read by four people (Multilingual LibriSpeech) and four Polish sentences with English
-terms. For other languages the points are the English accuracy published by
-[Artificial Analysis](https://artificialanalysis.ai/speech-to-text/non-streaming). It is a small test from one day, so a
-point or two means nothing. Models that are newer or were not measured are listed below the ranking.
+The model lists show points, the wait for the first text and the speed, best first. They were measured on 28 December
+2026 from Poland on the same 108 Polish recordings: 80 people saying everyday sentences into their own microphones
+(Common Voice), four people reading aloud (Multilingual LibriSpeech) and twelve computer-spoken sentences with English
+terms. Models with equal points are ordered by their English accuracy from [Artificial Analysis](https://artificialanalysis.ai/speech-to-text/non-streaming),
+which also gives the points for other languages. Models that are newer or were not measured are listed below the ranking.
 
 | Final text | Polish | English words kept | First text |
 | --- | --- | --- | --- |
-| Scribe v2, OpenRouter | 97.6% | 100% | 0.6 s |
-| MAI-Transcribe 2.5, OpenRouter | 96% | 100% | 0.4 s |
-| Scribe v3, OpenRouter | 98% | 94% | 0.7 s |
-| GPT Transcribe, OpenRouter | 95.2% | 94% | 0.7 s |
-| Parakeet TDT v3, local on an RTX 4080 SUPER | 93.3% | 69% | 0.04 s |
+| Scribe v3, OpenRouter | 94.8% | 86% | 0.7 s |
+| MAI-Transcribe 2.5, OpenRouter | 94.6% | 89% | 0.4 s |
+| Scribe v2, OpenRouter | 94.8% | 95% | 0.7 s |
+| Parakeet TDT v3, local on an RTX 4080 SUPER | 93.6% | 68% | 0.04 s |
+| GPT Transcribe, OpenRouter | 93.5% | 89% | 0.7 s |
 
-AI correction raised a 91.8% transcript to 98.2% with Claude Sonnet 5.6 (2.4 s) and to 97.6% with GPT-6.2 Sol (1.6 s).
+That is about 1,200 words, so a difference of one point is chance and the first three are a tie. The recordings are
+public, so some models may have seen part of them in training. If you mix English terms into your speech, try Scribe v2.
+
+In an earlier, smaller test AI correction raised a 91.8% transcript to 98.2% with Claude Sonnet 5.6 (2.4 s) and to 97.6%
+with GPT-6.2 Sol (1.6 s).
 
 ## Privacy
 

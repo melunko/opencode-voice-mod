@@ -139,7 +139,7 @@ export default Plugin.define({
       checking = true
       try {
         const cloud = (await cloudModels()).filter(model => model.available)
-        const providers = `on3:${[...new Set(cloud.map(model => model.providerID))].sort().join(",")}`
+        const providers = `on4:${[...new Set(cloud.map(model => model.providerID))].sort().join(",")}`
         if (!asked && providers === settings().automatic) return
         if (asked) notify("automaticTesting")
         const sound = Buffer.alloc(32000)
@@ -273,7 +273,7 @@ export default Plugin.define({
     })
     const removeStatus = ctx.ui.slot({ append: "session.composer.top", render: () => (
       <Show when={detached() && state.phase !== "idle"}>
-        <StatusRow colors={colors()} text={indicator(state, settings(), t, ctx.renderer.terminalWidth - 8, frame())} recording={state.phase === "recording"} />
+        <StatusRow colors={colors()} text={width => indicator(state, settings(), t, width, frame())} recording={state.phase === "recording"} />
       </Show>
     ) })
     const removeSlot = ctx.ui.slot({ append: "app", render: () => {

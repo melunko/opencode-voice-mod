@@ -49,10 +49,22 @@ Plugin korzysta z kont połączonych przez `/connect` i nie zapisuje kluczy.
 
 ## Ranking modeli
 
-Listy modeli pokazują punkty, czas do pierwszego tekstu i prędkość. Zmierzono je 28 grudnia 2026 z Polski: 109 sekund
-polskiego czytanego przez cztery osoby (Multilingual LibriSpeech) i cztery polskie zdania z angielskimi terminami. Dla
-innych języków punkty to dokładność po angielsku według [Artificial Analysis](https://artificialanalysis.ai/speech-to-text/non-streaming).
-To mały test z jednego dnia, więc punkt czy dwa nic nie znaczą. Modele nowsze lub niezmierzone są pod rankingiem.
+Listy modeli pokazują punkty, czas do pierwszego tekstu i prędkość, od najlepszego. Zmierzono je 28 grudnia 2026 z Polski
+na tych samych 108 polskich nagraniach: 80 osób mówi codzienne zdania do własnych mikrofonów (Common Voice), cztery osoby
+czytają na głos (Multilingual LibriSpeech), a dwanaście zdań syntezatora zawiera angielskie terminy. Przy równych punktach
+o kolejności decyduje dokładność po angielsku według [Artificial Analysis](https://artificialanalysis.ai/speech-to-text/non-streaming),
+która daje też punkty dla innych języków. Modele nowsze lub niezmierzone są pod rankingiem.
+
+| Tekst końcowy | Polski | Zachowane angielskie słowa | Pierwszy tekst |
+| --- | --- | --- | --- |
+| Scribe v3, OpenRouter | 94,8% | 86% | 0,7 s |
+| MAI-Transcribe 2.5, OpenRouter | 94,6% | 89% | 0,4 s |
+| Scribe v2, OpenRouter | 94,8% | 95% | 0,7 s |
+| Parakeet TDT v3, lokalnie na RTX 4080 SUPER | 93,6% | 68% | 0,04 s |
+| GPT Transcribe, OpenRouter | 93,5% | 89% | 0,7 s |
+
+To około 1200 słów, więc jeden punkt różnicy to przypadek, a pierwsze trzy modele remisują. Nagrania są publiczne, więc
+część modeli mogła się na nich uczyć. Jeśli wplatasz angielskie terminy, wypróbuj Scribe v2.
 
 ## Prywatność
 

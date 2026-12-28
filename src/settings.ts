@@ -79,7 +79,7 @@ export function durationLabel(value: number) { return `${String(Math.floor(value
 export function shortcutLabel(shortcut: string) { return shortcut.split("+").map(key => key.charAt(0).toUpperCase() + key.slice(1)).join("+") }
 
 /** Previews need a short wait more than the last point of accuracy. Fastest useful model of each provider. */
-const fast = ["opencode/grok-voice-transcribe-2.0", "openrouter/x-ai/grok-stt-2.0", "groq/whisper-large-v3-turbo", "xai/grok-voice-transcribe-2.0", "venice/stt-xai-v1", "mistral/voxtral-mini-latest", "openai/gpt-transcribe"]
+const fast = ["opencode/grok-voice-transcribe-2.0", "openrouter/microsoft/mai-transcribe-2.5", "groq/whisper-large-v3-turbo", "xai/grok-voice-transcribe-2.0", "venice/stt-xai-v1", "mistral/voxtral-mini-latest", "openai/gpt-transcribe"]
 /** Speech models from the best to the worst for this language; chat models are left out. */
 export function rankModels(available: readonly { id: string; chat: boolean }[], language: string): string[] {
   return available.filter(model => !model.chat).map(model => model.id).sort(byRating(language))
