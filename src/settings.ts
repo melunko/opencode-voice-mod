@@ -78,21 +78,28 @@ export function sizeLabel(bytes: number) { return bytes >= 1e9 ? `${(bytes / 1e9
 export function durationLabel(value: number) { return `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(Math.floor(value % 60)).padStart(2, "0")}` }
 export function shortcutLabel(shortcut: string) { return shortcut.split("+").map(key => key.charAt(0).toUpperCase() + key.slice(1)).join("+") }
 
+/** The key that brings back what is waiting: Alt+Shift+V next to Alt+V. */
+export const againShortcut = (shortcut: string) => shortcut.includes("shift+") ? shortcut.replace("shift+", "") : shortcut.replace(/[^+]+$/, "shift+$&")
 /** Previews need a short wait more than the last point of accuracy. Fastest useful model of each provider. */
 const fast = ["opencode/grok-voice-transcribe-2.0", "openrouter/microsoft/mai-transcribe-2.5", "groq/whisper-large-v3-turbo", "xai/grok-voice-transcribe-2.0", "venice/stt-xai-v1", "mistral/voxtral-mini-latest", "openai/gpt-transcribe"]
 /** Speech models from the best to the worst for this language; chat models are left out. */
 export function rankModels(available: readonly { id: string; chat: boolean }[], language: string): string[] {
   return available.filter(model => !model.chat).map(model => model.id).sort(byRating(language))
 }
+/** The language this computer speaks. */
+export const systemLanguage = () => Intl.DateTimeFormat().resolvedOptions().locale.slice(0, 2).toLowerCase()
 /** What automatic setup decides. Shortcut, microphone, look and the Enter key stay as the user set them. */
-export function automaticChoices(system = Intl.DateTimeFormat().resolvedOptions().locale) {
-  const spoken = system.slice(0, 2).toLowerCase()
-  const language = languages.includes(spoken) ? spoken : "auto"
-  // Naming the language helps most models, and programmers everywhere drop English words into their own language.
-  return { preview: "auto", refine: "", language, second: language === "auto" || language === "en" ? "" : "en", threshold: 0, acceleration: "auto" } satisfies Partial<Settings>
+export function automaticChoices(spoken = systemLanguage()) {
+  // Naming the language helps most models. An English system says little, though: many of its users speak another language.
+  const language = languages.includes(spoken) && spoken !== "en" ? spoken : "auto"
+  return { preview: "auto", refine: "", language, second: language === "auto" ? "" : "en", threshold: 0, acceleration: "auto" } satisfies Partial<Settings>
 }
 export const isAutomatic = (key: keyof Settings) => key === "model" || key in automaticChoices()
-const parakeetLanguages = ["auto", "pl", "en", "de", "fr", "es", "it", "pt", "nl", "cs", "sk", "uk", "ru", "sv", "da", "fi", "hu", "ro", "el"]
+const parakeetLanguages = ["auto", "pl", "en", "de", "fr", "es", "it", "pt", "nl", "cs", "sk", "uk", "ru", "sv", "da", "fi", "hu", "ro", "el", "bg", "hr", "et", "lv", "lt", "mt", "sl"]
+/** The local model to start with. Parakeet is by far the fastest, but knows European languages only. */
+export const localModelFor = (language: string) => localModels.find(model => model.id === (parakeetLanguages.includes(language === "auto" ? systemLanguage() : language) ? "parakeet-tdt-v3" : "large-v3-turbo"))!
+/** The two best of each provider, best first: one empty account must not hide another one that works. */
+export const candidates = (ranked: readonly string[]) => ranked.filter((model, index) => ranked.slice(0, index).filter(other => other.split("/")[0] === model.split("/")[0]).length < 2)
 /** "auto" prefers the local model when a GPU can run it (about 30 ms, free). Otherwise it stays with the provider
  * already chosen, so audio never goes to a second company by surprise. */
 export function previewModel(settings: Settings, localReady = false): string | undefined {

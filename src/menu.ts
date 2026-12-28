@@ -1,17 +1,18 @@
 import type { DialogSelectOption } from "@opencode/plugin/tui/context"
 import { languageName, type Locale, type Translate } from "./i18n.ts"
 import type { Rating } from "./ranking.ts"
-import { modelLabel, shortcutLabel, type Settings } from "./settings.ts"
+import { durationLabel, modelLabel, shortcutLabel, type Settings } from "./settings.ts"
 
-export type Setting = "automatic" | "model" | "preview" | "refine" | "language" | "second" | "terms" | "microphone" | "mode" | "shortcut" | "enter" | "style" | "ui" | "silence" | "sensitivity" | "acceleration" | "test" | "about" | "insert" | "discard"
+export type Setting = "automatic" | "model" | "preview" | "refine" | "language" | "second" | "terms" | "microphone" | "mode" | "shortcut" | "enter" | "style" | "ui" | "silence" | "sensitivity" | "acceleration" | "test" | "about" | "insert" | "discard" | "retry"
 /** Every row is a short name with its current value on the right, so the menu reads like a summary. */
-export function settingsMenu(settings: Settings, t: Translate, language: Locale, state: { recovery: boolean; preview?: string; local: boolean }): DialogSelectOption<Setting>[] {
+export function settingsMenu(settings: Settings, t: Translate, language: Locale, state: { recovery: boolean; waiting: number; preview?: string; local: boolean }): DialogSelectOption<Setting>[] {
   const mode = { toggle: t("toggleShort"), hold: t("holdShort"), silence: t("silenceShort") }[settings.recordingMode]
   const sensitivity = settings.threshold === 0 ? t("sensitivityAuto") : settings.threshold <= 0.008 ? t("sensitivityHigh") : settings.threshold < 0.03 ? t("sensitivityMedium") : t("sensitivityLow")
   const preview = settings.preview === "off" ? t("off") : settings.preview === "auto" ? `Auto${state.preview ? `: ${modelLabel(state.preview)}` : ""}` : modelLabel(settings.preview)
   return [
     { title: t("automatic"), value: "automatic", category: t("groupQuick"), footer: settings.automatic ? t("automaticOn") : t("automaticOff") },
     ...(state.recovery ? [{ title: t("insertShort"), value: "insert" as const, category: t("groupPending") }, { title: t("discard"), value: "discard" as const, category: t("groupPending") }] : []),
+    ...(state.waiting ? [{ title: t("retry"), value: "retry" as const, category: t("groupPending"), footer: durationLabel(state.waiting) }] : []),
     { title: t("model"), value: "model", category: t("groupText"), footer: settings.model ? modelLabel(settings.model) : t("choose") },
     { title: t("preview"), value: "preview", category: t("groupText"), footer: preview },
     { title: t("refine"), value: "refine", category: t("groupText"), footer: settings.refine ? modelLabel(settings.refine) : t("off") },

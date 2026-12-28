@@ -19,7 +19,7 @@ test("both languages use the same placeholders and have no empty text", () => {
 test("every settings row fits a 60 column terminal in both languages", () => {
   const settings = { ...defaults, model: "openrouter/openai/gpt-transcribe", refine: "openrouter/google/gemini-3.5-flash-lite", recordingMode: "silence" as const, enter: "send" as const }
   for (const ui of locales) {
-    const rows = settingsMenu(settings, translator(ui), ui, { recovery: true, preview: "openrouter/x-ai/grok-stt-2.0", local: true })
+    const rows = settingsMenu(settings, translator(ui), ui, { recovery: true, waiting: 754, preview: "openrouter/x-ai/grok-stt-2.0", local: true })
     for (const row of rows) assert.ok(row.title.length + 1 + (row.footer?.length ?? 0) <= dialogColumns(60), `${ui}: ${row.title} ${row.footer}`)
   }
 })
@@ -31,7 +31,7 @@ test("text that does not fit is left out whole", () => {
   assert.equal(fitOptions([{ title: "Name", value: 1, footer: "Right" }], 6)[0]!.footer, undefined)
 })
 test("the status row never exceeds its width", () => {
-  const state: VoiceState = { phase: "recording", levels: [0.1, 1], seconds: 3725, loading: false, recovery: "", model: "openrouter/mistralai/voxtral-small-transcribe-3-1", preview: true, test: false }
+  const state: VoiceState = { phase: "recording", levels: [0.1, 1], seconds: 3725, loading: false, recovery: "", waiting: 0, model: "openrouter/mistralai/voxtral-small-transcribe-3-1", preview: true, test: false }
   for (const ui of locales) for (const style of ["wave", "dots", "minimal"] as Style[]) for (const enter of ["insert", "send"] as const) for (let width = 10; width < 120; width++) {
     for (const phase of ["recording", "transcribing", "polishing"] as const) {
       const row = indicator({ ...state, phase }, { style, enter }, translator(ui), width)

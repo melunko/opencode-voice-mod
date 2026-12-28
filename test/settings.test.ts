@@ -1,7 +1,7 @@
 import test from "node:test"
 import { byRating, correctionRating, rating } from "../src/ranking.ts"
 import assert from "node:assert/strict"
-import { defaults, holdKey, localModels, normalizeSettings, parseTerms, previewModel, automaticChoices, isAutomatic, rankModels } from "../src/settings.ts"
+import { defaults, holdKey, localModels, normalizeSettings, parseTerms, previewModel, automaticChoices, candidates, isAutomatic, localModelFor, rankModels, againShortcut } from "../src/settings.ts"
 
 test("nothing is chosen, uploaded or sent by default", () => { assert.equal(defaults.model, ""); assert.equal(defaults.enter, "insert"); assert.equal(previewModel(defaults, true), undefined) })
 test("damaged settings fall back to safe values", () => {
@@ -23,11 +23,18 @@ test("automatic setup tries the best rated speech models first and never chat mo
   assert.deepEqual(rankModels([{ id: "a/chat", chat: true }], "pl"), [])
 })
 test("automatic setup picks the languages and leaves personal settings alone", () => {
-  assert.deepEqual([automaticChoices("pl-PL").language, automaticChoices("pl-PL").second], ["pl", "en"])
-  assert.deepEqual([automaticChoices("en-US").language, automaticChoices("en-US").second], ["en", ""])
+  assert.deepEqual([automaticChoices("pl").language, automaticChoices("pl").second], ["pl", "en"])
+  assert.deepEqual([automaticChoices("en").language, automaticChoices("en").second], ["auto", ""], "many people with an English system dictate in another language")
   assert.deepEqual([automaticChoices("eo").language, automaticChoices("eo").second], ["auto", ""])
   for (const key of ["shortcut", "microphone", "recordingMode", "enter", "style", "ui", "terms"] as const) assert.ok(!isAutomatic(key), key)
   assert.equal(normalizeSettings({ language: "pl", second: "pl" }).second, "", "the same language twice means one language")
+})
+test("one provider that fails cannot hide the others from automatic setup", () => {
+  assert.deepEqual(candidates(["a/x/1", "a/x/2", "a/y/3", "b/1", "a/4", "c/1", "b/2", "b/3"]), ["a/x/1", "a/x/2", "b/1", "c/1", "b/2"])
+})
+test("the second key sits next to the first", () => { assert.deepEqual(["alt+v", "f8", "alt+shift+v"].map(againShortcut), ["alt+shift+v", "shift+f8", "alt+v"]) })
+test("the local model knows the language it is chosen for", () => {
+  assert.equal(localModelFor("pl").id, "parakeet-tdt-v3"); assert.equal(localModelFor("ja").id, "large-v3-turbo")
 })
 test("equal points are decided by the larger English test, then by the wait", () => {
   const list = ["openrouter/microsoft/azure-llm-speech", "openrouter/elevenlabs/scribe-v2", "openrouter/microsoft/mai-transcribe-2.5", "venice/elevenlabs/scribe-v2", "openrouter/elevenlabs/scribe-v3"]

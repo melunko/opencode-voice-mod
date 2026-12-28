@@ -26,7 +26,7 @@ function setup(change: Partial<Settings> = {}, host: Partial<VoiceHost> = {}) {
     transcribe: async model => { calls.push(model); return model === "p/fast" ? "szybki tekst" : "Dokładny tekst." }, refine: async text => text.toUpperCase(),
     submit: value => sent.push(value), notify: text => notes.push(text), ...host,
   }, recorder, { final: engine, preview: engine } as never)
-  return { voice, input, notes, calls, sent, say: (seconds: number) => events.audio(voiced(seconds)), hush: (seconds: number) => events.audio(Buffer.alloc(seconds * BYTES_PER_SECOND)), move: () => { route = "session:2"; voice.routeChanged() } }
+  return { voice, input, notes, calls, sent, say: (seconds: number) => events.audio(voiced(seconds)), breakdown: (reason: string) => events.closed(reason), hush: (seconds: number) => events.audio(Buffer.alloc(seconds * BYTES_PER_SECOND)), move: () => { route = "session:2"; voice.routeChanged() } }
 }
 test("a fast preview is written while speaking and replaced by the accurate text", async () => {
   const { voice, input, say, sent } = setup()
@@ -50,12 +50,50 @@ test("when the final model fails the preview stays and nothing is sent", async (
   voice.toggle(); say(1); await sleep(5); voice.stop(true); await sleep(10)
   assert.equal(input.plainText, "Hej szybki tekst"); assert.deepEqual(notes, ["finalFailedKept"]); assert.equal(sent.length, 0)
 })
-test("cancelling or leaving the session restores the message", async () => {
-  for (const leave of ["cancel", "move"] as const) {
+test("cancelling restores the message", async () => {
+  const { voice, input, say, calls } = setup(); voice.toggle(); say(1); await sleep(5); voice.cancel(); await sleep(10)
+  assert.equal(input.plainText, "Hej"); assert.equal(voice.state.phase, "idle"); assert.equal(voice.state.waiting, 0); assert.ok(!calls.includes("p/final"))
+})
+test("leaving the session keeps what was said, while recording and while waiting for the text", async () => {
+  for (const moment of ["recording", "transcribing"]) {
     const run = setup(); run.voice.toggle(); run.say(1); await sleep(5)
-    if (leave === "cancel") run.voice.cancel(); else run.move()
-    await sleep(10); assert.equal(run.input.plainText, "Hej"); assert.equal(run.voice.state.phase, "idle"); assert.ok(!run.calls.includes("p/final"))
+    if (moment === "transcribing") run.voice.stop()
+    run.move(); await sleep(10)
+    assert.equal(run.input.plainText, "Hej", moment); assert.equal(run.voice.state.recovery, "Dokładny tekst.", moment); assert.deepEqual(run.notes, ["inputChanged"], moment)
   }
+})
+test("a failed recording is kept, and another try replaces the preview", async () => {
+  let broken = true
+  const { voice, input, say, notes } = setup({}, { transcribe: async model => { if (model === "p/fast") return "szybki tekst"; if (broken) throw new Error("HTTP 429"); return "Dokładny tekst." } })
+  voice.toggle(); say(2); await sleep(5); voice.stop(); await sleep(10)
+  assert.equal(input.plainText, "Hej szybki tekst"); assert.equal(voice.state.waiting, 2)
+  broken = false; voice.retry(); await sleep(10)
+  assert.equal(input.plainText, "Hej Dokładny tekst."); assert.equal(voice.state.waiting, 0); assert.deepEqual(notes, ["finalFailedKept"])
+})
+test("without a preview the recording still waits, also after giving up on a slow retry", async () => {
+  const answers: ((text: string) => void)[] = []
+  const { voice, input, say, notes } = setup({ preview: "off" }, { transcribe: () => answers.length ? new Promise(resolve => answers.push(resolve)) : (answers.push(() => {}), Promise.reject(new Error("offline"))) })
+  voice.toggle(); say(1); voice.stop(); await sleep(10)
+  assert.deepEqual(notes, ["finalFailed"]); assert.equal(voice.state.waiting, 1)
+  voice.retry(); await sleep(5); assert.equal(voice.state.phase, "transcribing"); voice.cancel(); assert.equal(voice.state.waiting, 1)
+  voice.retry(); await sleep(5); answers.at(-1)!("Tekst."); await sleep(10); assert.equal(input.plainText, "Hej Tekst.")
+})
+test("an empty answer does not delete words the preview heard", async () => {
+  const { voice, input, say, notes } = setup({}, { transcribe: async model => model === "p/fast" ? "szybki tekst" : "" })
+  voice.toggle(); say(1); await sleep(5); voice.stop(); await sleep(10)
+  assert.equal(input.plainText, "Hej szybki tekst"); assert.deepEqual(notes, ["finalFailedKept"])
+})
+test("a microphone that stops by itself does not cost the words before", async () => {
+  const { voice, input, say, notes, breakdown } = setup()
+  voice.toggle(); say(1); breakdown("Microphone stopped (4)"); await sleep(10)
+  assert.equal(input.plainText, "Hej Dokładny tekst."); assert.deepEqual(notes, ["Microphone stopped (4)"])
+})
+test("when one part of a long recording fails the others are not sent", async () => {
+  let sent = 0
+  const { voice, say } = setup({ preview: "off" }, { transcribe: (_model, _wav, _settings, signal) => new Promise((_resolve, reject) => { if (++sent === 1) setTimeout(() => reject(new Error("HTTP 500")), 5); signal.addEventListener("abort", () => reject(signal.reason)) }) })
+  voice.toggle(); for (let minute = 0; minute < 12; minute++) say(60)
+  voice.stop(); await sleep(60)
+  assert.equal(sent, 4); assert.equal(voice.state.phase, "idle"); assert.equal(voice.state.waiting, 720)
 })
 test("text typed during the recording is never overwritten", async () => {
   const { voice, input, say } = setup()

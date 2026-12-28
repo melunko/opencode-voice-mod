@@ -26,16 +26,20 @@ Restart OpenCode, click 🎤 or press **Alt+V**, and pick cloud or local. That i
 | `Alt+V` or 🎤 | Start and stop |
 | `Enter` | Finish. Optionally also send |
 | `Esc` | Cancel and restore the message |
+| `Alt+Shift+V` | Try a failed recording again, or insert text that is still waiting |
 | `/voice` | Settings |
 
 It also works in your own answer when the agent asks a question.
 
+What you said is not lost. When the final model fails, the preview stays and `Alt+Shift+V` sends the recording again,
+also to another model you choose in `/voice` meanwhile. When you leave the conversation, the text waits for the same key.
+
 ## What you can set in `/voice`
 
 - **Set everything automatically**: tries your connected providers with a second of generated sound and picks the most accurate model that answers. It checks again when you connect another provider.
-- **Final text** and **Live preview**: two independent models. *Automatic* preview uses a local model on an NVIDIA card, otherwise the fastest model of the provider you already chose.
+- **Final text** and **Live preview**: two independent models. *Automatic* preview uses a local model on an NVIDIA card, otherwise the fastest model of the provider you already chose. A local preview is free, one in the cloud costs about 1 to 3 US cents per minute at common prices.
 - **AI correction**: any chat model connected in OpenCode, including Claude, ChatGPT and Gemini subscriptions, fixes punctuation and misheard terms.
-- **Speech language** and **Second language**: name the language you speak and the one whose words you mix in.
+- **Speech language** and **Second language**: name the language you speak and the one whose words you mix in. AI correction and GPT Transcribe use the second one; the other models keep such words by themselves.
 - **My words**: names and terms the models should recognise.
 - **Recording mode**: press, hold (Windows) or stop after silence. Sensitivity follows the background noise.
 - **Appearance**: wave, dots or minimal, in English or Polish.
@@ -48,7 +52,7 @@ The plugin uses the accounts you connected with `/connect` and stores no keys.
 | --- | --- | --- |
 | OpenRouter | About 40 models, listed live | Tested |
 | Venice | Parakeet, xAI STT, Whisper, Scribe v2 | Tested |
-| Local, Windows x64 | Parakeet TDT v3, Whisper | Tested with Parakeet |
+| Local, Windows x64 | Parakeet TDT v3, Whisper | Tested with Parakeet and Whisper large-v3-turbo |
 | OpenAI, Groq, Mistral, xAI with an API key | Their speech models | Not tested, no key was available |
 | OpenCode Zen, pay as you go (not included in OpenCode Go) | GPT Transcribe, Grok, Voxtral, Whisper | Built from its documentation, not tested |
 | Google and others in OpenCode's catalog | Through OpenCode's own transcription API | Not tested |
@@ -86,12 +90,25 @@ with GPT-6.2 Sol (1.6 s).
 
 ## Platforms
 
-Windows 10 and 11 are tested. `native/VoiceHelper.exe` (10 KB, source in [`helper/`](helper/Program.cs)) reads the
+Windows 11 is tested, Windows 10 has not been tried. `native/VoiceHelper.exe` (10 KB, source in [`helper/`](helper/Program.cs)) reads the
 microphone. On Linux and macOS the plugin uses `parec`, `arecord`, `sox` or `ffmpeg` with cloud models; this path has
 not been tested yet.
 
 The status row and the microphone button attach to OpenCode's message field, which has no public plugin slot. If a
 future release changes that layout, they may disappear while `Alt+V` keeps working.
+
+## Downloaded components
+
+Only when you choose a local model, the plugin downloads it with its engine from these sources and checks the SHA-256
+checksums. Both are kept in `%LOCALAPPDATA%\OpenCodeVoice` (or `OPENCODE_VOICE_DATA_DIR`) and take 0.7 to 3.8 GB. Delete
+that folder to remove them.
+
+| Component | Licence |
+| --- | --- |
+| [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA | CC BY 4.0 |
+| [NeMo-Speech.cpp](https://github.com/NVIDIA/NeMo-Speech.cpp) by NVIDIA | Apache 2.0 |
+| [Whisper](https://github.com/openai/whisper) by OpenAI, [converted for whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp) | MIT |
+| [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | MIT |
 
 ## Development
 

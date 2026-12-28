@@ -116,7 +116,9 @@ export async function transcribeCloud(ctx: Plugin.Context, model: CloudModel, in
   // A refused vocabulary or language must not lose the dictation; a 400 is not billed.
   if (response.status === 400 && (terms.length || language)) response = await send(false)
   if (!response.ok) throw new Error(`${provider.name || model.providerID}: HTTP ${response.status}${await detail(response)}`)
-  return ((await response.json() as { text?: string }).text ?? "").trim()
+  const { text } = await response.json() as { text?: unknown }
+  if (typeof text !== "string") throw new Error("emptyAnswer")
+  return text.trim()
 }
 async function detail(response: Response) {
   const body = await response.json().catch(() => undefined) as { error?: string | { message?: string }; message?: string } | undefined

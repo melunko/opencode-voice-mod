@@ -18,7 +18,7 @@ import { isAnswerEditor, isPromptEditor } from "./prompt.ts"
 import { listMicrophones, recorderProblem } from "./recorder.ts"
 import { byRating, correctionRating, rating } from "./ranking.ts"
 import { VoiceRPC } from "./rpc.ts"
-import { defaults, holdKey, isLocal, languages, localID, localModels, normalizeSettings, parseTerms, automaticChoices, isAutomatic, modelLabel, previewModel, rankModels, shortcutLabel, sizeLabel, type Settings } from "./settings.ts"
+import { defaults, holdKey, isLocal, languages, localID, localModels, localModelFor, normalizeSettings, parseTerms, againShortcut, automaticChoices, candidates, isAutomatic, modelLabel, previewModel, rankModels, shortcutLabel, sizeLabel, type Settings } from "./settings.ts"
 import { gpuPreviewReady, message, VoiceController } from "./voice.ts"
 
 export default Plugin.define({
@@ -28,8 +28,9 @@ export default Plugin.define({
     const settings = () => normalizeSettings(stored)
     const language = () => locale(settings().ui)
     const t = (key: Key, values?: Record<string, string>) => translator(language())(key, values)
+    const named = (key: Key, values?: Record<string, string>) => t(key, { key: shortcutLabel(againShortcut(settings().shortcut)), ...values })
     const notify = (text: string, variant: "info" | "success" | "warning" | "error" = "info", detail?: string) =>
-      ctx.ui.toast.show({ title: t("title"), message: explain(t, text) + (detail ? `\n${explain(t, detail)}` : ""), variant, duration: variant === "error" ? 8000 : 4000 })
+      ctx.ui.toast.show({ title: t("title"), message: explain(named, text) + (detail ? `\n${explain(named, detail)}` : ""), variant, duration: variant === "error" ? 8000 : 4000 })
     const guard = (run: () => Promise<unknown> | unknown) => () => { void Promise.resolve().then(run).catch(error => notify(message(error), "error")) }
     const location = () => ctx.location ?? ctx.data.location.default()
     const route = () => {
@@ -139,32 +140,33 @@ export default Plugin.define({
       checking = true
       try {
         const cloud = (await cloudModels()).filter(model => model.available)
-        const providers = `on4:${[...new Set(cloud.map(model => model.providerID))].sort().join(",")}`
+        const providers = `on5:${[...new Set(cloud.map(model => model.providerID))].sort().join(",")}`
         if (!asked && providers === settings().automatic) return
         if (asked) notify("automaticTesting")
         const sound = Buffer.alloc(32000)
         for (let i = 0; i < sound.length; i += 2) sound.writeInt16LE(Math.round(Math.sin(i / 25) * 3000), i)
         const audio = pcmWave(sound).toString("base64")
         const choices = automaticChoices()
-        const candidates = rankModels(cloud, choices.language === "auto" ? language() : choices.language).slice(0, 6)
-        const answers = await Promise.all(candidates.map(model => rpc.transcribe({ model, audio, language: "auto", terms: [] }, { location: location(), signal: AbortSignal.timeout(10000) }).then(() => true, () => false)))
-        let model = candidates.find((_model, index) => answers[index])
+        const best = candidates(rankModels(cloud, choices.language === "auto" ? language() : choices.language))
+        const answers = await Promise.all(best.map(model => rpc.transcribe({ model, audio, language: "auto", terms: [] }, { location: location(), signal: AbortSignal.timeout(10000) }).then(() => true, () => false)))
+        let model = best.find((_model, index) => answers[index])
         // Without a question on screen, a lost connection must not replace settings that worked.
         if (!model && !asked) return
-        if (!model && localSupported && await ensureLocal(localModels[0]!.id)) model = `@local/${localModels[0]!.id}`
+        const local = localModelFor(choices.language)
+        if (!model && localSupported && await ensureLocal(local.id)) model = `@local/${local.id}`
         if (!model) { if (!localSupported) await ctx.ui.dialog.alert({ title: t("automatic"), message: t("noModels") }); return }
         if (disposed) return
         await update(draft => { Object.assign(draft, normalizeSettings({ ...draft, ...choices, model, automatic: providers })) })
         voice.warmup()
         const current = settings()
-        notify(t("automaticDone", { model: describe(model), preview: describe(previewModel(current, gpuPreviewReady(current))!), key: shortcutLabel(current.shortcut) }), "success")
+        notify(t("automaticDone", { model: describe(model), language: current.language === "auto" ? t("detect") : languageName(current.language, language()), preview: describe(previewModel(current, gpuPreviewReady(current))!), key: shortcutLabel(current.shortcut) }), "success")
       } finally { checking = false }
     }
     /** The first press of the microphone. Nothing is uploaded or downloaded before this choice. */
     async function setup() {
       const suggestion = rankModels((await cloudModels().catch(() => [])).filter(model => model.available), ratedLanguage())[0]
       if (!suggestion && !localSupported) return void await ctx.ui.dialog.alert({ title: t("title"), message: t("noModels") })
-      const local = localModels[0]!
+      const local = localModelFor(settings().language)
       const choice = await select<"cloud" | "local" | "manual" | "connect">(t("setup"), [
         ...(suggestion ? [{ title: t("setupCloud"), value: "cloud" as const, description: t("automaticHint"), footer: t("recommended") }] : [{ title: t("setupCloud"), value: "connect" as const, description: t("setupConnectHint") }]),
         ...(localSupported ? [{ title: t("setupLocal"), value: "local" as const, description: t("setupLocalHint", { size: sizeLabel(local.bytes) }), footer: modelInstalled(local.id) ? t("downloaded") : undefined }] : []),
@@ -201,6 +203,7 @@ export default Plugin.define({
       second: async () => {
         if (settings().language === "auto") return notify("secondNeedsMain", "warning")
         await change("second", t("second"), [option(t("none"), ""), ...languages.filter(code => code !== settings().language).map(code => option(languageName(code, language()), code, code === "en" ? t("secondHint") : undefined))])
+        if (settings().second && !settings().refine && !/^(openai|opencode)\/gpt-transcribe$/.test(settings().model)) notify("secondIdle")
       },
       terms: async () => { const value = await ctx.ui.dialog.prompt({ title: t("terms"), description: t("termsPrompt"), value: settings().terms.join(", ") }); if (value !== undefined) await set("terms", parseTerms(value)) },
       microphone: async () => change("microphone", t("microphone"), [option(t("systemDefault"), ""), ...(await listMicrophones()).map(name => option(name, name))]),
@@ -222,6 +225,7 @@ export default Plugin.define({
       test: () => undefined,
       about: () => ctx.ui.dialog.alert({ title: t("about"), message: t("aboutBody", { version: manifest.version }) }),
       insert: () => undefined,
+      retry: () => undefined,
       discard: () => voice.discardRecovery(),
     }
     let open = false
@@ -233,14 +237,15 @@ export default Plugin.define({
         let last: Setting | undefined
         while (!disposed) {
           const current = settings()
-          const choice: Setting | undefined = await select(t("title"), settingsMenu(current, t, language(), { recovery: !!state.recovery, preview: previewModel(current, gpuPreviewReady(current)), local: localSupported }), last)
+          const choice: Setting | undefined = await select(t("title"), settingsMenu(current, t, language(), { recovery: !!state.recovery, waiting: state.waiting, preview: previewModel(current, gpuPreviewReady(current)), local: localSupported }), last)
           if (!choice) return
           last = choice
-          if (choice === "test" || choice === "insert") {
+          if (choice === "test" || choice === "insert" || choice === "retry") {
             ctx.ui.dialog.clear()
             // The message field gets its focus back on the next tick.
             await new Promise(resolve => setTimeout(resolve, 0))
             if (choice === "insert") { if (!voice.insertRecovery()) notify("focusInput", "warning") }
+            else if (choice === "retry") voice.retry()
             else { const problem = recorderProblem(); if (problem) notify(problem, "error"); else voice.toggle({ test: true }) }
             return
           }
@@ -251,8 +256,8 @@ export default Plugin.define({
 
     ctx.keymap.layer(() => ({ mode: "global", priority: 10, commands: [
       { id: "voice-mod.settings", title: t("settings"), group: t("title"), palette: true, slash: { name: "voice" }, run: guard(menu) },
+      { id: "voice-mod.again", title: t("again"), group: t("title"), palette: true, bind: againShortcut(settings().shortcut), enabled: () => state.phase === "idle" && (!!state.recovery || state.waiting > 0), run: guard(() => state.recovery ? voice.insertRecovery() || notify("focusInput", "warning") : voice.retry()) },
       { id: "voice-mod.record", title: t("record"), group: t("title"), palette: true, bind: settings().shortcut, slash: { name: "voice-record" }, run: (_input, event) => { event?.preventDefault(); event?.stopPropagation(); if (event?.eventType === "repeat" || event?.repeated) return; guard(() => record(!!event))() } },
-      { id: "voice-mod.insert", title: t("insert"), group: t("title"), palette: true, slash: { name: "voice-insert" }, enabled: () => !!state.recovery, run: () => { if (!voice.insertRecovery()) notify("focusInput", "warning") } },
       { id: "voice-mod.cancel", title: t("cancelRecording"), bind: "escape", enabled: () => state.phase !== "idle", run: () => voice.cancel() },
     ] }))
     // Enter must never send a half-finished preview. The message field has its own Enter, which only a layer bound to
@@ -267,9 +272,6 @@ export default Plugin.define({
     })
     const stopEvents = ctx.data.listen(({ details: event }) => {
       if (settings().automatic && (event.type === "credential.updated" || event.type === "credential.switched")) void automatic(false).catch(() => {})
-      if (event.type !== "session.inbox.enqueued") return
-      const sessionID = (event.data as { sessionID?: string }).sessionID
-      if (!sessionID || route() === `session:${sessionID}`) voice.cancel()
     })
     const removeStatus = ctx.ui.slot({ append: "session.composer.top", render: () => (
       <Show when={detached() && state.phase !== "idle"}>

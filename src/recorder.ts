@@ -28,6 +28,7 @@ export interface CaptureEvents { audio(chunk: Buffer): void; released(): void; c
 export class Recorder {
   private standby?: ChildProcess
   private active?: ChildProcess
+  private stopped?: ChildProcess
   prepare() {
     if (process.platform !== "win32" || this.standby || !existsSync(helper)) return
     const child = spawn(helper, ["capture"], { windowsHide: true, stdio: "pipe" })
@@ -59,13 +60,17 @@ export class Recorder {
       }
     })
     child.once("error", error => { problem = error.message })
-    child.once("close", code => { if (this.active === child) this.active = undefined; events.closed(code ? problem || `Microphone stopped (${code})` : undefined) })
+    child.once("close", code => { if (this.active === child) this.active = undefined; 
+      // Asked to stop, ffmpeg reports 255 and others print a farewell; only the Windows helper's code means something then.
+      const asked = process.platform !== "win32" && this.stopped === child
+      events.closed(code && !asked ? problem || `Microphone stopped (${code})` : undefined)
+    })
   }
   /** Asks for the last buffered audio; "closed" follows. */
   stop() {
     const child = this.active
     if (process.platform === "win32") child?.stdin!.write("stop\n")
-    else child?.kill("SIGINT")
+    else { this.stopped = child; child?.kill("SIGINT") }
   }
   close() { this.standby?.kill(); this.active?.kill(); this.standby = this.active = undefined }
 }

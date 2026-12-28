@@ -72,6 +72,7 @@ async function installEngine(input: { release: string; acceleration: Accelerator
       child.on("error", reject); child.on("exit", code => code === 0 ? resolve() : reject(new Error(input.extractError)))
     })
     if (!await findExecutable(staged, input.executables)) throw new Error(input.missing)
+    await rm(directory, { recursive: true, force: true }) // without its marker it is what a crash left
     await rename(staged, directory)
     await writeFile(path.join(directory, ".verified"), input.engine.sha256)
     await rm(archive, { force: true })
@@ -140,7 +141,10 @@ export class LocalEngine {
     if (!executable) throw new Error("localMissing")
     const file = path.join(modelRoot, model.file)
     if (!unchanged(file)) {
-      if (await hashFile(file, signal) !== model.sha256) throw new Error("localCorrupted")
+      if (await hashFile(file, signal) !== model.sha256) {
+        for (const damaged of [file, file + ".verified"]) await rm(damaged, { force: true })
+        throw new Error("localCorrupted")
+      }
       await writeFile(file + ".verified", model.sha256)
     }
     const port = await freePort()
