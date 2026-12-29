@@ -5,6 +5,15 @@ zastępuje go wersja z dokładniejszego modelu. [English version](README.md)
 
 ![Tekst pojawia się podczas mówienia](docs/recording.png)
 
+## W aplikacji desktopowej
+
+- Naciśnij mikrofon w polu wiadomości albo `Alt+V` i mów. Karta nad wiadomością pokazuje głos i podgląd na żywo; `Enter` kończy, `Esc` anuluje, a dokładny tekst trafia w miejsce kursora.
+- Jeśli w międzyczasie otworzysz inną rozmowę, tekst czeka na karcie, aż go wstawisz lub skopiujesz. Gdy tekst nie przyjdzie, nagranie zostaje do ponownej próby, dopóki działa serwer OpenCode.
+- Wszystko ustawisz w **Ustawienia › Głos** (`/voice`). Ustawienia z terminala przechodzą za pierwszym razem, potem każde miejsce ma własne. Skróty są w **Ustawienia › Skróty**.
+- Dźwięk nagrywa serwerowa część moda na Twoim komputerze, więc dyktowanie nie działa ze zdalnym serwerem. Nie da się tu jeszcze dyktować odpowiedzi na pytania agenta, a `Enter` nie wyśle wiadomości od razu.
+
+Przy pierwszym uruchomieniu OpenCode pyta, czy włączyć wtyczkę, i wypisuje, co jej wolno. API wtyczek aplikacji desktopowej jest jeszcze eksperymentalne, więc przyszłe wydanie może zepsuć tę część.
+
 ## Instalacja
 
 Wymaga OpenCode 2.6 lub nowszego.

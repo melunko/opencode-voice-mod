@@ -1,16 +1,16 @@
 {
   "name": "opencode-voice-mod",
-  "version": "2.5.0",
+  "version": "3.0.0",
   "type": "module",
-  "description": "Voice dictation for the OpenCode terminal: instant live preview, accurate final text, OpenRouter, Venice, OpenAI, Groq, xAI, Mistral, Gemini and offline models.",
+  "description": "Voice dictation for OpenCode, in the desktop app and in the terminal: instant live preview, accurate final text, OpenRouter, Venice, OpenAI, Groq, xAI, Mistral, Gemini and offline models.",
   "keywords": ["opencode", "opencode-plugin", "voice", "dictation", "speech-to-text", "openrouter", "venice", "whisper", "parakeet", "polish"],
   "license": "MIT",
   "repository": "github:melunko/opencode-voice-mod",
-  "exports": { ".": "./src/index.ts", "./tui": "./src/tui.tsx", "./rpc": "./src/rpc.ts", "./package.json": "./package.json" },
-  "files": ["src", "README.pl.md"],
+  "exports": { ".": "./src/index.ts", "./tui": "./src/tui.tsx", "./gui-experimental": "./gui/plugin.toml", "./rpc": "./src/rpc.ts", "./package.json": "./package.json" },
+  "files": ["src", "gui", "README.pl.md"],
   "engines": { "opencode": ">=2.6.0" },
   "scripts": {
-    "check": "tsc --noEmit",
+    "check": "tsc --noEmit && tsc --noEmit -p gui",
     "test": "node --test --experimental-transform-types --disable-warning=ExperimentalWarning test/*.test.ts"
   },
   "dependencies": { "@opencode/plugin": "^2.6.0" },

@@ -13,6 +13,15 @@ replaces it when you finish. [Wersja polska](README.pl.md)
 
 ![Text appears while you speak](docs/recording.png)
 
+## In the desktop app
+
+- Press the microphone in the message field or `Alt+V` and speak. A card above the message shows your voice and the live preview; `Enter` finishes, `Esc` cancels, and the accurate text goes in at the cursor.
+- If you open another conversation meanwhile, the text waits on the card until you insert or copy it. If no text arrives, the recording is kept for another try until OpenCode's server is closed.
+- Everything is set in **Settings › Voice** (`/voice`). Settings from the terminal are taken over the first time; after that each keeps its own. Shortcuts are in **Settings › Shortcuts**.
+- The mod's server part on your computer records the sound, so dictation does not work with a remote server. Answers to the agent's questions cannot be dictated here yet, and `Enter` cannot send the message by itself.
+
+On the first start OpenCode asks whether to enable the plugin and lists what it may do. The desktop plugin API is still experimental, so a future release can break this part.
+
 ## Install
 
 Requires OpenCode 2.6 or newer.
