@@ -1,12 +1,12 @@
 import test from "node:test"
 import { byRating, correctionRating, rating } from "../src/ranking.ts"
 import assert from "node:assert/strict"
-import { defaults, holdKey, localModels, normalizeSettings, parseTerms, previewModel, automaticChoices, candidates, isAutomatic, localModelFor, rankModels, againShortcut } from "../src/settings.ts"
+import { defaults, holdKey, localModels, normalizeSettings, parseTerms, previewModel, automaticChoices, candidates, isAutomatic, localModelFor, rankModels } from "../src/settings.ts"
 
-test("nothing is chosen, uploaded or sent by default", () => { assert.equal(defaults.model, ""); assert.equal(defaults.enter, "insert"); assert.equal(previewModel(defaults, true), undefined) })
+test("nothing is chosen, uploaded or sent by default", () => { assert.equal(defaults.model, ""); assert.equal(previewModel(defaults, true), undefined) })
 test("damaged settings fall back to safe values", () => {
-  const value = normalizeSettings({ language: "xx", silenceMs: -5, threshold: NaN, shortcut: "v", recordingMode: "?" as never, terms: "x" as never, style: 4 as never })
-  assert.deepEqual([value.language, value.silenceMs, value.threshold, value.shortcut, value.recordingMode, value.terms, value.style], ["auto", 400, 0, "alt+v", "toggle", [], "wave"])
+  const value = normalizeSettings({ language: "xx", silenceMs: -5, threshold: NaN, recordingMode: "?" as never, terms: "x" as never })
+  assert.deepEqual([value.language, value.silenceMs, value.threshold, value.recordingMode, value.terms], ["auto", 400, 0, "toggle", []])
 })
 test("a plain letter cannot become the shortcut, or typing it would record", () => { assert.equal(holdKey("v"), undefined); assert.equal(holdKey("alt+v"), 86); assert.equal(holdKey("f8"), 119); assert.equal(holdKey("ctrl+space"), undefined) })
 test("automatic preview: local on a GPU, otherwise the same provider", () => {
@@ -26,13 +26,12 @@ test("automatic setup picks the languages and leaves personal settings alone", (
   assert.deepEqual([automaticChoices("pl").language, automaticChoices("pl").second], ["pl", "en"])
   assert.deepEqual([automaticChoices("en").language, automaticChoices("en").second], ["auto", ""], "many people with an English system dictate in another language")
   assert.deepEqual([automaticChoices("eo").language, automaticChoices("eo").second], ["auto", ""])
-  for (const key of ["shortcut", "microphone", "recordingMode", "enter", "style", "ui", "terms"] as const) assert.ok(!isAutomatic(key), key)
+  for (const key of ["microphone", "recordingMode", "terms"] as const) assert.ok(!isAutomatic(key), key)
   assert.equal(normalizeSettings({ language: "pl", second: "pl" }).second, "", "the same language twice means one language")
 })
 test("one provider that fails cannot hide the others from automatic setup", () => {
   assert.deepEqual(candidates(["a/x/1", "a/x/2", "a/y/3", "b/1", "a/4", "c/1", "b/2", "b/3"]), ["a/x/1", "a/x/2", "b/1", "c/1", "b/2"])
 })
-test("the second key sits next to the first", () => { assert.deepEqual(["alt+v", "f8", "ctrl+shift+v", "alt+shift+v", "ctrl+alt+shift+v"].map(againShortcut), ["alt+shift+v", "shift+f8", "ctrl+alt+shift+v", "ctrl+alt+shift+v", undefined]) })
 test("the local model knows the language it is chosen for", () => {
   assert.equal(localModelFor("pl").id, "parakeet-tdt-v3"); assert.equal(localModelFor("ja").id, "large-v3-turbo")
 })

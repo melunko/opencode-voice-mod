@@ -1,10 +1,8 @@
 import { byRating } from "./ranking.ts"
 
 export type RecordingMode = "toggle" | "hold" | "silence"
-export type Style = "wave" | "dots" | "minimal"
 /** Models are "provider/model", or "@local/model" for one that runs on this computer. */
 export interface Settings {
-  version: 2
   /** The connected providers that automatic setup last looked at, or empty when the user decides. */
   automatic: string
   /** Writes the final text. Empty until the first setup, so nothing is uploaded without a choice. */
@@ -18,20 +16,16 @@ export interface Settings {
   second: string
   terms: string[]
   microphone: string
-  shortcut: string
   recordingMode: RecordingMode
-  enter: "insert" | "send"
   acceleration: "auto" | "cpu" | "cuda"
   silenceMs: number
   /** 0 adapts to the background noise. */
   threshold: number
-  style: Style
-  ui: "auto" | "en" | "pl"
 }
 export const defaults: Settings = {
-  version: 2, automatic: "", model: "", preview: "auto", refine: "", language: "auto", second: "", terms: [],
-  microphone: "", shortcut: "alt+v", recordingMode: "toggle", enter: "insert", acceleration: "auto",
-  silenceMs: 1800, threshold: 0, style: "wave", ui: "auto",
+  automatic: "", model: "", preview: "auto", refine: "", language: "auto", second: "", terms: [],
+  microphone: "", recordingMode: "toggle", acceleration: "auto",
+  silenceMs: 1800, threshold: 0,
 }
 export const languages = ["pl", "en", "de", "fr", "es", "it", "pt", "nl", "cs", "sk", "uk", "ru", "sv", "da", "no", "fi", "hu", "ro", "el", "tr", "ja", "ko", "zh", "ar", "hi"]
 export function normalizeSettings(value: Partial<Settings>): Settings {
@@ -39,20 +33,16 @@ export function normalizeSettings(value: Partial<Settings>): Settings {
   const text = (item: unknown, fallback: string) => typeof item === "string" ? item : fallback
   const number = (item: unknown, min: number, max: number, fallback: number) => typeof item === "number" && Number.isFinite(item) ? Math.max(min, Math.min(max, item)) : fallback
   return {
-    version: 2, automatic: text(value.automatic, ""),
+    automatic: text(value.automatic, ""),
     model: text(value.model, ""), preview: text(value.preview, "auto") || "auto", refine: text(value.refine, ""),
     language: pick(value.language, ["auto", ...languages], "auto"),
     second: value.second === value.language ? "" : pick(value.second, ["", ...languages], ""),
     terms: Array.isArray(value.terms) ? parseTerms(value.terms.join(",")) : [],
     microphone: text(value.microphone, ""),
-    shortcut: holdKey(text(value.shortcut, "")) ? value.shortcut! : defaults.shortcut,
     recordingMode: pick(value.recordingMode, ["toggle", "hold", "silence"], "toggle"),
-    enter: pick(value.enter, ["insert", "send"], "insert"),
     acceleration: pick(value.acceleration, ["auto", "cpu", "cuda"], "auto"),
     silenceMs: number(value.silenceMs, 400, 10000, 1800),
     threshold: value.threshold === 0 ? 0 : number(value.threshold, 0.001, 0.2, 0),
-    style: pick(value.style, ["wave", "dots", "minimal"], "wave"),
-    ui: pick(value.ui, ["auto", "en", "pl"], "auto"),
   }
 }
 export function parseTerms(text: string): string[] {
@@ -74,16 +64,7 @@ export const localModels: LocalModel[] = [
 export function modelLabel(model: string) {
   return isLocal(model) ? localModels.find(item => item.id === localID(model))?.name ?? localID(model) : model.split("/").pop()!
 }
-export function sizeLabel(bytes: number) { return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB` }
-export function durationLabel(value: number) { return `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(Math.floor(value % 60)).padStart(2, "0")}` }
-export function shortcutLabel(shortcut: string) { return shortcut.split("+").map(key => key.charAt(0).toUpperCase() + key.slice(1)).join("+") }
 
-/** The key that brings back what is waiting: Alt+Shift+V next to Alt+V. It only ever adds a modifier, so it can never be Ctrl+V or a letter. */
-export function againShortcut(shortcut: string): string | undefined {
-  const parts = shortcut.split("+"), key = parts.pop()!
-  const extra = ["shift", "alt", "ctrl"].find(name => !parts.includes(name))
-  return extra && [...["ctrl", "alt", "shift"].filter(name => name === extra || parts.includes(name)), key].join("+")
-}
 /** Previews need a short wait more than the last point of accuracy. Fastest useful model of each provider. */
 const fast = ["opencode/grok-voice-transcribe-2.0", "openrouter/microsoft/mai-transcribe-2.5", "groq/whisper-large-v3-turbo", "xai/grok-voice-transcribe-2.0", "venice/stt-xai-v1", "mistral/voxtral-mini-latest", "openai/gpt-transcribe"]
 /** Speech models from the best to the worst for this language; chat models are left out. */
@@ -92,7 +73,7 @@ export function rankModels(available: readonly { id: string; chat: boolean }[], 
 }
 /** The language this computer speaks. */
 export const systemLanguage = () => Intl.DateTimeFormat().resolvedOptions().locale.slice(0, 2).toLowerCase()
-/** What automatic setup decides. Shortcut, microphone, look and the Enter key stay as the user set them. */
+/** What automatic setup decides. The microphone, the recording mode and the own words stay as the user set them. */
 export function automaticChoices(spoken = systemLanguage()) {
   // Naming the language helps most models. An English system says little, though: many of its users speak another language.
   const language = languages.includes(spoken) && spoken !== "en" ? spoken : "auto"

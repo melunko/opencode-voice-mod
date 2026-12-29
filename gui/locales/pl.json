@@ -54,7 +54,7 @@
   "off": "Wyłączony",
   "test": "Test mikrofonu",
   "testHint": "5 sekund, nic nie jest wysyłane",
-  "noModels": "Żadne połączone konto nie oferuje rozpoznawania mowy. Dodaj je przez /connect, na przykład OpenRouter, Venice, OpenAI, Groq lub xAI.",
+  "noModels": "Żadne połączone konto nie oferuje rozpoznawania mowy. Dodaj je w Ustawienia › Dostawcy, na przykład OpenRouter, Venice, OpenAI, Groq lub xAI.",
   "onComputer": "Na tym komputerze",
   "unrated": "bez oceny",
   "points": "pkt",

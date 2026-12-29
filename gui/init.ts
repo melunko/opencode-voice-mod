@@ -20,13 +20,15 @@ export default plugin.defineWindow((ctx) => {
   let origin = ""
   let polling = false
   let told = 0
+  /** Why the last text could not be written. */
+  let reason = ""
 
   const place = () => { const route = App.Route(); return `${route.kind}:${route.sessionId ?? ""}:${route.directory ?? ""}` }
   const explain = (text: string) => I18n.Has(text) ? t(text, { key: Commands.Keybind("voice.again") ?? "" }) : text
   const fail = (error: unknown) => { Toast.Show({ title: t("title"), description: explain(error instanceof Error && error.message ? error.message : "failed"), variant: "error", duration: 8 }) }
   const guard = (run: () => unknown) => () => { task.spawn(async () => { try { await run() } catch (error) { fail(error) } }) }
   async function ask<T>(action: string, input: Record<string, unknown> = {}, timeout = 60): Promise<T> {
-    const answer = await Server.RpcAsync("opencode-voice-mod", "desktop", { action, ...input }, { timeout, ...(Composer.Directory() ? { directory: Composer.Directory() } : {}) })
+    const answer = await Server.RpcAsync("opencode-voice-mod", "voice", { action, ...input }, { timeout, ...(Composer.Directory() ? { directory: Composer.Directory() } : {}) })
     if (!answer.ok) throw new Error(answer.status === 404 ? "noServer" : answer.json?.message ?? answer.error ?? "failed")
     return answer.json.output as T
   }
@@ -35,8 +37,7 @@ export default plugin.defineWindow((ctx) => {
     state = next
     for (const notice of next.notices) if (notice.id > told) {
       told = notice.id
-      // The card says these itself.
-      if (["finalFailed", "finalFailedKept", "cancelKept"].includes(notice.key)) { if (notice.detail) Toast.Show({ title: t("finalFailed"), description: explain(notice.detail), variant: "error", duration: 8 }); continue }
+      if (notice.key === "finalFailed") { reason = notice.detail ?? ""; continue } // on the card, because a toast would cover its buttons
       Toast.Show({ title: explain(notice.key), ...(notice.detail ? { description: explain(notice.detail) } : {}), variant: notice.variant === "error" ? "error" : notice.variant === "success" ? "success" : "default" })
     }
     changed.Fire()
@@ -53,6 +54,8 @@ export default plugin.defineWindow((ctx) => {
           catch (error) { if (++failures > 3) { show({ ...idle, revision: 0 }); throw error } await task.wait(0.5) }
         }
         if (state.outcome === "ready") await deliver()
+        // The card's buttons are gone and the keyboard would fall on whatever stands next to it, such as "Build it".
+        else if (place() === origin) { await task.wait(); if (state.outcome === "failed") Layout.Focus("voice-tryAgain"); else Composer.Focus() }
       } catch (error) { fail(error) } finally { polling = false }
     })
   }
@@ -73,14 +76,16 @@ export default plugin.defineWindow((ctx) => {
   const loadSettings = async () => { settings = (await ask<{ settings: Settings }>("settings")).settings; changed.Fire(); return settings }
   const loadOptions = async () => { options = (await ask<{ options: Options }>("options", { language: I18n.Locale().id })).options; changed.Fire(); return options }
 
-  async function record() {
+  /** key: pressed with the shortcut, which the mode "hold" then watches. */
+  async function record(key = false) {
     if (state.phase === "recording") return finish()
     if (state.phase !== "idle") return
     if (!Server.IsLocal()) return void Toast.Info(t("title"), t("notLocal"))
     if (!Composer.Active()) return void Toast.Info(t("title"), t("focusInput"))
     if (!(settings ?? await loadSettings()).model && !await setup()) return
     origin = place()
-    await run("start", { shortcut: Commands.Keybind("voice.record") ?? "" })
+    reason = ""
+    await run("start", key ? { shortcut: Commands.Keybind("voice.record") ?? "" } : {})
     // Enter in the message always sends it, and a plugin cannot change that. With the keyboard on the card, Enter ends the dictation and Escape cancels it.
     await task.wait()
     if (phase() === "recording") Layout.Focus("voice-done")
@@ -111,7 +116,7 @@ export default plugin.defineWindow((ctx) => {
   const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`
   const again = async () => { const text = parked.Get(); if (text) { if (insert(text)) parked.Set("") } else if (state.waiting) { origin = place(); await run("retry") } }
 
-  ctx.AddCommand({ id: "record", title: t("record"), section: "prompt", bind: "alt+v", editable: true, slash: { name: "voice-record" }, run: guard(record) })
+  ctx.AddCommand({ id: "record", title: t("record"), section: "prompt", bind: "alt+v", editable: true, slash: { name: "voice-record" }, run: guard(() => record(true)) })
   ctx.AddCommand({ id: "again", title: t("again"), section: "prompt", bind: "alt+shift+v", editable: true, enabled: () => { changed.Version(); return state.phase === "idle" && (!!parked.Get() || state.waiting > 0) }, run: guard(again) })
   ctx.AddCommand({ id: "settings", title: t("settings"), slash: { name: "voice" }, run: () => Layout.OpenSettings("main") })
   ctx.AddCommand({ id: "cancel", title: t("cancelRecording"), section: "prompt", enabled: () => { changed.Version(); return state.phase !== "idle" }, run: guard(cancel) })
@@ -120,7 +125,7 @@ export default plugin.defineWindow((ctx) => {
     const recording = state.phase === "recording", busy = state.phase !== "idle" && !recording
     return view.Memo("mic", `${changed.Version()}:${state.phase}:${I18n.Locale().id}`, () => ui.iconButton({
       key: "voice-mic", icon: recording ? "voice:stop" : "voice:mic", size: "normal", variant: "ghost-muted", ...(recording ? { color: "status-danger" as const } : {}), disabled: busy,
-      label: t(recording ? "finish" : "record"), help: t(recording ? "finish" : "dictate"), keybind: "voice.record", onPress: view.Handler(guard(record)),
+      label: t(recording ? "finish" : "record"), help: t(recording ? "finish" : "dictate"), keybind: "voice.record", onPress: view.Handler(guard(() => record())),
     }))
   } })
 
@@ -137,7 +142,7 @@ export default plugin.defineWindow((ctx) => {
   const row = (children: UiNode[]) => ui.row({ w: "full", gap: 10, align: "center", minH: 28 }, children)
   const button = (view: View, key: string, press: () => unknown, variant: ButtonVariant = "ghost") => ui.button({ key: `voice-${key}`, text: t(key), size: "small", variant, onPress: view.Handler(guard(press)) })
 
-  ctx.AddSlot({ id: "card", at: "composer.before", render: view => {
+  ctx.AddSlot({ id: "card", at: "composer.before", order: 20, render: view => {
     const text = parked.Get()
     return view.Memo("card", `${changed.Version()}:${parked.Version()}:${I18n.Locale().id}:${Theme.Current().id}`, () => {
       const spacer = ui.box({ grow: 1 })
@@ -159,6 +164,7 @@ export default plugin.defineWindow((ctx) => {
       ])
       if (state.waiting) return card(view, [
         ...state.text ? [ui.text(state.text, { size: 14, lineHeight: 21, color: "text-weak", wrap: true, selectable: true, maxLines: 6 })] : [],
+        ...state.outcome === "failed" && reason ? [ui.text(`${t("finalFailed")}: ${explain(reason)}`, { size: 12, lineHeight: 17, color: "text-weaker", wrap: true, maxLines: 3 })] : [],
         row([
           ui.text(t("kept", { time: clock(state.waiting) }), { size: 12, color: "status-warning", truncate: true, shrink: true }), spacer,
           button(view, "discard", async () => { if (await Dialog.ConfirmAsync({ title: t("discardTitle"), body: t("discardBody") })) await run("discard") }),

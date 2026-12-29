@@ -1,12 +1,12 @@
 import { Plugin } from "@opencode/plugin"
 import { VoiceRPC } from "./rpc.ts"
-import { listCloudModels, transcribeCloud, type CloudModel, type TranscribeInput } from "./cloud.ts"
-import { answer, DesktopVoice, type Desk } from "./desktop.ts"
+import { listCloudModels, transcribeCloud, type CloudModel } from "./cloud.ts"
+import { answer, Dictation, type Desk } from "./dictation.ts"
 import { acceptRefined, refinePrompt } from "./refine.ts"
 
 const message = (error: unknown) => error instanceof Error && error.message ? error.message : "Transcription failed"
-/** One microphone, however many folders are open. It starts with the first request of the desktop app and ends with the last folder. */
-let voice: DesktopVoice | undefined
+/** One microphone, however many folders are open. It starts with the first request of a window and ends with the last folder. */
+let voice: Dictation | undefined
 let folders = 0
 export default Plugin.define({
   id: "opencode-voice-mod",
@@ -38,28 +38,10 @@ export default Plugin.define({
     }
     folders++
     await ctx.rpc.register(VoiceRPC, {
-      models: async (_input, request) => {
-        try { return { models: await models(true) } }
-        catch (error) { return request.error("operation_failed", message(error), {}) }
-      },
-      transcribe: async (value, request) => {
-        const input = value as TranscribeInput
-        try {
-          if (!/^(auto|[a-z]{2})$/.test(input.language) || !/^([a-z]{2})?$/.test(input.second ?? "")) return request.error("operation_failed", "Unknown speech language", {})
-          const model = (await models()).find(item => item.id === input.model)
-          if (!model) return request.error("operation_failed", `${input.model} is no longer available. Choose another model in /voice.`, {})
-          return { text: await transcribeCloud(ctx, model, input, AbortSignal.any([request.signal, AbortSignal.timeout(90000)])) }
-        } catch (error) { return request.error("operation_failed", message(error), {}) }
-      },
-      refine: async (value, request) => {
-        const input = value as { model: string; text: string; languages?: string[]; terms?: string[] }
-        try { return { text: await correct(input.model, input.text, input.terms, input.languages, request.signal) } }
-        catch (error) { return request.error("operation_failed", message(error), {}) }
-      },
-      desktop: async (value, request) => {
+      voice: async (value, request) => {
         const { action, ...input } = value as { action: string }
         try {
-          voice ??= new DesktopVoice(desk)
+          voice ??= new Dictation(desk)
           if (action !== "wait") voice.use(desk) // the accounts of the folder the user works in
           return await answer(voice, action, input, request.signal)
         } catch (error) { return request.error("operation_failed", message(error), {}) }

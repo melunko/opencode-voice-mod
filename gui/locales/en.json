@@ -54,7 +54,7 @@
   "off": "Off",
   "test": "Test microphone",
   "testHint": "5 seconds, nothing is sent",
-  "noModels": "No connected account offers speech recognition. Add one with /connect, for example OpenRouter, Venice, OpenAI, Groq or xAI.",
+  "noModels": "No connected account offers speech recognition. Add one in Settings › Providers, for example OpenRouter, Venice, OpenAI, Groq or xAI.",
   "onComputer": "On this computer",
   "unrated": "not rated",
   "points": "pts",

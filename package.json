@@ -2,23 +2,20 @@
   "name": "opencode-voice-mod",
   "version": "3.0.0",
   "type": "module",
-  "description": "Voice dictation for OpenCode, in the desktop app and in the terminal: instant live preview, accurate final text, OpenRouter, Venice, OpenAI, Groq, xAI, Mistral, Gemini and offline models.",
-  "keywords": ["opencode", "opencode-plugin", "voice", "dictation", "speech-to-text", "openrouter", "venice", "whisper", "parakeet", "polish"],
+  "description": "Voice dictation for the OpenCode desktop app: instant live preview, accurate final text, OpenRouter, Venice, OpenAI, Groq, xAI, Mistral, Gemini and offline models.",
+  "keywords": ["opencode", "opencode-plugin", "opencode-desktop", "voice", "dictation", "speech-to-text", "openrouter", "venice", "whisper", "parakeet", "polish"],
   "license": "MIT",
   "repository": "github:melunko/opencode-voice-mod",
-  "exports": { ".": "./src/index.ts", "./tui": "./src/tui.tsx", "./gui-experimental": "./gui/plugin.toml", "./rpc": "./src/rpc.ts", "./package.json": "./package.json" },
+  "exports": { ".": "./src/index.ts", "./gui-experimental": "./gui/plugin.toml", "./rpc": "./src/rpc.ts", "./package.json": "./package.json" },
   "files": ["src", "gui", "README.pl.md"],
-  "engines": { "opencode": ">=2.6.0" },
+  "engines": { "opencode": ">=2.7.0" },
   "scripts": {
     "check": "tsc --noEmit && tsc --noEmit -p gui",
     "test": "node --test --experimental-transform-types --disable-warning=ExperimentalWarning test/*.test.ts"
   },
-  "dependencies": { "@opencode/plugin": "^2.6.0" },
+  "dependencies": { "@opencode/plugin": "^2.7.0" },
   "devDependencies": {
-    "@opentui/core": "0.9.19",
-    "@opentui/solid": "0.9.19",
     "@types/node": "^24.0.0",
-    "solid-js": "1.9.21",
     "typescript": "5.8.2"
   }
 }

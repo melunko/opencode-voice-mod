@@ -1,52 +1,43 @@
-# opencode-voice-mod
+# opencode-voice-mod · desktop edition
 
-Voice dictation for the [OpenCode](https://opencode.ai) terminal. Text appears while you speak, and an accurate model
+Voice dictation for the [OpenCode](https://opencode.ai) desktop app. Text appears while you speak, and an accurate model
 replaces it when you finish. [Wersja polska](README.pl.md)
 
-```
-┃  Cześć. Popraw proszę komponent w pliku indeks i zrób kemet          ← fast preview while you speak
-┃  ● Listening ▁▃▆█▅▂▁▃▅▇▄▂ 00:07 · Parakeet TDT v3 Enter done · Esc cancel   ■
-
-┃  Cześć. Popraw proszę komponent w pliku index i zrób commit          ← final text after Enter
-┃  Build · your model   🎤
-```
-
-![Text appears while you speak](docs/recording.png)
-
-## In the desktop app
-
-- Press the microphone in the message field or `Alt+V` and speak. A card above the message shows your voice and the live preview; `Enter` finishes, `Esc` cancels, and the accurate text goes in at the cursor.
-- If you open another conversation meanwhile, the text waits on the card until you insert or copy it. If no text arrives, the recording is kept for another try until OpenCode's server is closed.
-- Everything is set in **Settings › Voice** (`/voice`). Settings from the terminal are taken over the first time; after that each keeps its own. Shortcuts are in **Settings › Shortcuts**.
-- The mod's server part on your computer records the sound, so dictation does not work with a remote server. Answers to the agent's questions cannot be dictated here yet, and `Enter` cannot send the message by itself.
-
-On the first start OpenCode asks whether to enable the plugin and lists what it may do. The desktop plugin API is still experimental, so a future release can break this part.
+![The words appear above the message while you speak](docs/dictation.png)
 
 ## Install
 
-Requires OpenCode 2.6 or newer.
+Requires the [OpenCode desktop app](https://opencode.ai/download) 2.7 or newer and git. Open `~/.config/opencode/opencode.jsonc`
+(on Windows `C:\Users\<you>\.config\opencode\opencode.jsonc`) and add the mod to `plugins`:
 
-```sh
-opencode plugin add github:melunko/opencode-voice-mod
+```jsonc
+{
+  "plugins": ["github:melunko/opencode-voice-mod#main"]
+}
 ```
 
-Restart OpenCode, click 🎤 or press **Alt+V**, and pick cloud or local. That is the whole setup.
+Restart OpenCode and allow the mod when it asks. Then press the microphone and pick cloud or local. That is the whole setup. `#main` keeps it up to date: OpenCode looks for a new version at
+every start and once a day. To uninstall, remove the line. All three mods at once: [opencode-mods](https://github.com/melunko/opencode-mods).
+
+## How it works
 
 | Key | Action |
 | --- | --- |
-| `Alt+V` or 🎤 | Start and stop |
-| `Enter` | Finish. Optionally also send |
-| `Esc` | Cancel and restore the message. After `Enter` the recording is kept |
-| `Alt+Shift+V` | Try a failed recording again, or insert text that is still waiting |
+| `Alt+V` or the microphone | Start and stop |
+| `Enter` | Finish. The text goes in at the cursor, and you send it when you like |
+| `Esc` | Cancel. While the text is being written, the recording is kept |
+| `Alt+Shift+V` | Try a kept recording again, or insert a text that waits |
 | `/voice` | Settings |
 
-It also works in your own answer when the agent asks a question.
+You can change the shortcuts in **Settings › Shortcuts**.
 
-What you said is not lost. When the final model fails, the preview stays and `Alt+Shift+V` sends the recording again,
-also to another model you choose in `/voice` meanwhile. Every failed recording stays in memory until that works, you discard it in
-`/voice` or close OpenCode. When you leave the conversation, the text waits for the same key.
+What you said is not lost. When the final model fails, a card above the message keeps the preview and the recording: try
+again, also with another model, insert the preview, or discard it. Recordings stay in memory until OpenCode's server
+stops. If you open another conversation meanwhile, the finished text waits on the card and is even there after a restart.
 
-## What you can set in `/voice`
+## Settings › Voice
+
+![Settings for voice](docs/settings.png)
 
 - **Set everything automatically**: tries your connected providers with a second of generated sound and picks the most accurate model that answers. It checks again when you connect another provider.
 - **Final text** and **Live preview**: two independent models. *Automatic* preview uses a local model on an NVIDIA card, otherwise the fastest model of the provider you already chose. A local preview is free, one in the cloud costs about 1 to 3 US cents per minute at common prices.
@@ -54,11 +45,13 @@ also to another model you choose in `/voice` meanwhile. Every failed recording s
 - **Speech language** and **Second language**: name the language you speak and the one whose words you mix in. AI correction and GPT Transcribe use the second one; the other models keep such words by themselves.
 - **My words**: names and terms the models should recognise.
 - **Recording mode**: press, hold (Windows) or stop after silence. Sensitivity follows the background noise.
-- **Appearance**: wave, dots or minimal, in English or Polish.
+- **Test microphone**: five seconds, nothing is sent.
+
+The language follows the app: Polish, otherwise English.
 
 ## Providers
 
-The plugin uses the accounts you connected with `/connect` and stores no keys.
+The plugin uses the accounts you connected in **Settings › Providers** and stores no keys.
 
 | Provider | Speech to text | Status |
 | --- | --- | --- |
@@ -100,14 +93,12 @@ with GPT-6.2 Sol (1.6 s).
 - AI correction sends the text to the chat model you chose.
 - Nothing is uploaded or downloaded before you choose a model.
 
-## Platforms
+## Good to know
 
-Windows 11 is tested, Windows 10 has not been tried. The plugin contains no programs: it reads the microphone through
-Windows itself, in [`src/windows-mic.ts`](src/windows-mic.ts). On Linux and macOS the plugin uses `parec`, `arecord`,
-`sox` or `ffmpeg` with cloud models; this path has not been tested yet.
-
-The status row and the microphone button attach to OpenCode's message field, which has no public plugin slot. If a
-future release changes that layout, they may disappear while `Alt+V` keeps working.
+- Tested on Windows 11 with OpenCode 2.7.0; Windows 10 has not been tried. The mod contains no programs: it reads the microphone through Windows itself, in [`src/windows-mic.ts`](src/windows-mic.ts). On Linux and macOS it uses `parec`, `arecord`, `sox` or `ffmpeg` with cloud models; this path has not been tested yet.
+- OpenCode's own server on your computer records the sound, so dictation does not work with a remote server.
+- Answers to the agent's questions cannot be dictated yet.
+- OpenCode's plugin API for the desktop app is still experimental, so a future release can break something.
 
 ## Downloaded components
 
@@ -129,5 +120,7 @@ that folder to remove them.
 npm install --ignore-scripts
 npm run check && npm test
 ```
+
+`src` runs in OpenCode's server, `gui` in the window. `opencode-desktop --plugin-dir gui --plugin-hot` reloads the window part as you edit.
 
 MIT

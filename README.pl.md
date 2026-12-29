@@ -1,44 +1,43 @@
-# opencode-voice-mod
+# opencode-voice-mod · edycja desktop
 
-Dyktowanie głosem w terminalu [OpenCode](https://opencode.ai). Tekst pojawia się w trakcie mówienia, a po zakończeniu
-zastępuje go wersja z dokładniejszego modelu. [English version](README.md)
+Dyktowanie głosem w aplikacji desktopowej [OpenCode](https://opencode.ai). Tekst pojawia się w trakcie mówienia, a po
+zakończeniu zastępuje go wersja z dokładniejszego modelu. [English version](README.md)
 
-![Tekst pojawia się podczas mówienia](docs/recording.png)
-
-## W aplikacji desktopowej
-
-- Naciśnij mikrofon w polu wiadomości albo `Alt+V` i mów. Karta nad wiadomością pokazuje głos i podgląd na żywo; `Enter` kończy, `Esc` anuluje, a dokładny tekst trafia w miejsce kursora.
-- Jeśli w międzyczasie otworzysz inną rozmowę, tekst czeka na karcie, aż go wstawisz lub skopiujesz. Gdy tekst nie przyjdzie, nagranie zostaje do ponownej próby, dopóki działa serwer OpenCode.
-- Wszystko ustawisz w **Ustawienia › Głos** (`/voice`). Ustawienia z terminala przechodzą za pierwszym razem, potem każde miejsce ma własne. Skróty są w **Ustawienia › Skróty**.
-- Dźwięk nagrywa serwerowa część moda na Twoim komputerze, więc dyktowanie nie działa ze zdalnym serwerem. Nie da się tu jeszcze dyktować odpowiedzi na pytania agenta, a `Enter` nie wyśle wiadomości od razu.
-
-Przy pierwszym uruchomieniu OpenCode pyta, czy włączyć wtyczkę, i wypisuje, co jej wolno. API wtyczek aplikacji desktopowej jest jeszcze eksperymentalne, więc przyszłe wydanie może zepsuć tę część.
+![Słowa pojawiają się nad wiadomością podczas mówienia](docs/dictation.png)
 
 ## Instalacja
 
-Wymaga OpenCode 2.6 lub nowszego.
+Wymaga [aplikacji desktopowej OpenCode](https://opencode.ai/download) 2.7 lub nowszej i gita. Otwórz `~/.config/opencode/opencode.jsonc`
+(w Windows `C:\Users\<ty>\.config\opencode\opencode.jsonc`) i dopisz mod do `plugins`:
 
-```sh
-opencode plugin add github:melunko/opencode-voice-mod
+```jsonc
+{
+  "plugins": ["github:melunko/opencode-voice-mod#main"]
+}
 ```
 
-Uruchom OpenCode ponownie, kliknij 🎤 albo naciśnij **Alt+V** i wybierz chmurę lub model lokalny. To cała konfiguracja.
+Uruchom OpenCode ponownie i zezwól na mod, gdy zapyta. Potem naciśnij mikrofon i wybierz chmurę albo ten komputer. To cała konfiguracja. `#main` dba o aktualizacje: OpenCode szuka nowej wersji przy
+każdym starcie i raz dziennie. Żeby odinstalować, usuń ten wpis. Wszystkie trzy mody naraz: [opencode-mods](https://github.com/melunko/opencode-mods).
+
+## Jak to działa
 
 | Klawisz | Działanie |
 | --- | --- |
-| `Alt+V` lub 🎤 | Start i koniec |
-| `Enter` | Kończy. Opcjonalnie od razu wysyła |
-| `Esc` | Anuluje i przywraca wiadomość. Po `Enter` nagranie zostaje |
-| `Alt+Shift+V` | Ponawia nieudane nagranie albo wstawia tekst, który wciąż czeka |
+| `Alt+V` lub mikrofon | Start i koniec |
+| `Enter` | Kończy. Tekst trafia w miejsce kursora, a wysyłasz go, kiedy chcesz |
+| `Esc` | Anuluje. Gdy tekst jest już zapisywany, nagranie zostaje |
+| `Alt+Shift+V` | Ponawia zachowane nagranie albo wstawia tekst, który czeka |
 | `/voice` | Ustawienia |
 
-Działa też w polu własnej odpowiedzi, gdy agent zadaje pytanie.
+Skróty zmienisz w **Ustawienia › Skróty**.
 
-To, co powiesz, nie ginie. Gdy model końcowy zawiedzie, podgląd zostaje, a `Alt+Shift+V` wysyła nagranie jeszcze raz,
-także do innego modelu, jeśli zmienisz go w `/voice`. Każde nieudane nagranie zostaje w pamięci, dopóki się nie uda, nie odrzucisz go w
-`/voice` albo nie zamkniesz OpenCode. Gdy wyjdziesz z rozmowy, tekst czeka na ten sam klawisz.
+To, co mówisz, nie ginie. Gdy model końcowy zawiedzie, karta nad wiadomością trzyma podgląd i nagranie: spróbuj ponownie,
+także innym modelem, wstaw podgląd albo go odrzuć. Nagrania są w pamięci, dopóki działa serwer OpenCode. Jeśli w międzyczasie
+otworzysz inną rozmowę, gotowy tekst czeka na karcie, nawet po ponownym uruchomieniu.
 
-## Ustawienia w `/voice`
+## Ustawienia › Głos
+
+![Ustawienia głosu](docs/settings.png)
 
 - **Ustaw wszystko automatycznie**: sprawdza połączonych providerów sekundą sztucznego dźwięku i wybiera najdokładniejszy model, który odpowiada. Sprawdza ponownie, gdy połączysz kolejnego providera.
 - **Tekst końcowy** i **Podgląd na żywo**: dwa niezależne modele. Podgląd *automatyczny* używa modelu lokalnego na karcie NVIDIA, a bez niej najszybszego modelu wybranego providera. Podgląd lokalny jest darmowy, w chmurze kosztuje przy typowych cenach około 1–3 centów za minutę.
@@ -46,11 +45,13 @@ także do innego modelu, jeśli zmienisz go w `/voice`. Każde nieudane nagranie
 - **Język mowy** i **Dodatkowy język**: podaj język, w którym mówisz, i ten, z którego wtrącasz słowa. Dodatkowego używa korekta AI i GPT Transcribe; pozostałe modele same rozpoznają wtrącone słowa.
 - **Moje słowa**: nazwy i terminy, które modele mają rozpoznawać.
 - **Tryb nagrywania**: naciśnięcie, przytrzymanie (Windows) albo koniec po ciszy. Czułość dopasowuje się do szumu tła.
-- **Wygląd**: fala, kropki lub minimalny, po polsku lub angielsku.
+- **Test mikrofonu**: pięć sekund, nic nie jest wysyłane.
+
+Język jest taki jak w aplikacji: polski, a w innych przypadkach angielski.
 
 ## Providerzy
 
-Plugin korzysta z kont połączonych przez `/connect` i nie zapisuje kluczy.
+Plugin korzysta z kont połączonych w **Ustawienia › Dostawcy** i nie zapisuje kluczy.
 
 | Provider | Mowa na tekst | Stan |
 | --- | --- | --- |
@@ -89,14 +90,12 @@ część modeli mogła się na nich uczyć. Jeśli wplatasz angielskie terminy, 
 - Korekta AI wysyła tekst do wybranego modelu czatu.
 - Nic nie jest wysyłane ani pobierane, zanim wybierzesz model.
 
-## Systemy
+## Warto wiedzieć
 
-Przetestowane na Windows 11, na Windows 10 nie próbowane. Plugin nie zawiera żadnych programów: mikrofon czyta przez
-sam Windows, w pliku [`src/windows-mic.ts`](src/windows-mic.ts). Na Linuksie i macOS plugin używa `parec`, `arecord`, `sox` lub
-`ffmpeg` z modelami w chmurze; ta ścieżka nie była jeszcze testowana.
-
-Wskaźnik nagrywania i przycisk mikrofonu przyczepiają się do pola wiadomości OpenCode, które nie ma publicznego miejsca
-dla wtyczek. Jeśli przyszłe wydanie zmieni ten układ, mogą zniknąć, a `Alt+V` nadal będzie działać.
+- Przetestowane na Windows 11 z OpenCode 2.7.0, na Windows 10 nie próbowane. Mod nie zawiera żadnych programów: mikrofon czyta przez sam Windows, w pliku [`src/windows-mic.ts`](src/windows-mic.ts). Na Linuksie i macOS używa `parec`, `arecord`, `sox` lub `ffmpeg` z modelami w chmurze; ta ścieżka nie była jeszcze testowana.
+- Dźwięk nagrywa serwer OpenCode na Twoim komputerze, więc dyktowanie nie działa ze zdalnym serwerem.
+- Nie da się jeszcze dyktować odpowiedzi na pytania agenta.
+- API wtyczek aplikacji desktopowej jest jeszcze eksperymentalne, więc przyszłe wydanie może coś zepsuć.
 
 ## Pobierane składniki
 

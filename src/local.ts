@@ -73,7 +73,7 @@ async function installEngine(input: { release: string; acceleration: Accelerator
     })
     if (!await findExecutable(staged, input.executables)) throw new Error(input.missing)
     await writeFile(path.join(staged, ".verified"), input.engine.sha256)
-    if (existsSync(path.join(directory, ".verified"))) await rm(staged, { recursive: true, force: true }) // another terminal was faster and may be using it
+    if (existsSync(path.join(directory, ".verified"))) await rm(staged, { recursive: true, force: true }) // another server was faster and may be using it
     else {
       await rm(directory, { recursive: true, force: true }) // without its marker it is what a crash left
       await rename(staged, directory)
@@ -168,7 +168,7 @@ export class LocalEngine {
     let exitError: Error | undefined
     const stopped = (code: number | null) => {
       const detail = Buffer.concat(stderr).toString("utf8").trim().split(/\r?\n/).filter(Boolean).slice(-3).join(" ")
-      return new Error(`The ${engineName(this.family)} engine stopped (${code}).${detail ? ` ${detail}` : ""} /voice → CPU/GPU`)
+      return new Error(`The ${engineName(this.family)} engine stopped (${code}).${detail ? ` ${detail}` : ""} Try the other choice in Settings › Voice › Local models run on.`)
     }
     child.on("error", error => { exitError = error })
     child.on("exit", code => { exitError = stopped(code); if (this.child === child) this.close() })

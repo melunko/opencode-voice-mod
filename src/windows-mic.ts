@@ -1,5 +1,5 @@
 // The microphone on Windows, read through the system's own winmm.dll. It keeps nothing and writes no files.
-// Runs as a worker: opening a slow device, such as a Bluetooth headset, must not freeze the terminal.
+// Runs as a worker: opening a slow device, such as a Bluetooth headset, must not freeze the server.
 import { parentPort } from "node:worker_threads"
 import { dlopen, JSCallback, ptr, toArrayBuffer } from "bun:ffi"
 

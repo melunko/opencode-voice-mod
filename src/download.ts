@@ -10,7 +10,7 @@ export async function hashFile(file: string, signal?: AbortSignal): Promise<stri
   return hash.digest("hex")
 }
 const running = (pid: number) => { try { process.kill(pid, 0); return true } catch (error) { return (error as NodeJS.ErrnoException).code === "EPERM" } }
-/** Closing the terminal cuts a download off and leaves up to three gigabytes behind. */
+/** Closing OpenCode cuts a download off and leaves up to three gigabytes behind. */
 async function removeLeftovers(folder: string) {
   for (const name of await readdir(folder)) {
     const owner = /\.(\d+)(?:\.\d+)?\.(?:partial|staging)$/.exec(name)?.[1]

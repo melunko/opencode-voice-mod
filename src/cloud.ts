@@ -84,7 +84,7 @@ export async function transcribeCloud(ctx: Plugin.Context, model: CloudModel, in
   const connection = await ctx.integration.connection.active(model.integrationID)
   const credential = connection && await ctx.integration.connection.resolve(connection)
   const token = credential?.type === "key" ? credential.key : credential?.type === "oauth" ? credential.access : undefined
-  if (!token) throw new Error("The selected account has no usable credential. Check /connect.")
+  if (!token) throw new Error("The selected account has no usable credential. Check Settings › Providers.")
   const { data: provider } = await ctx.provider.get({ providerID: model.providerID })
   const family = provider.canonical || provider.id
   const baseURL = endpoint(known[family]?.baseURL ?? openrouterURL, provider.settings?.baseURL)
