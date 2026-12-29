@@ -15,7 +15,7 @@ export function joinOverlap(previous: string, incoming: string): string {
   }
   return [...left.slice(0, best.cut), ...right.slice(best.skip)].join(" ")
 }
-/** One paragraph with single spaces, without the control tokens some models leave in. */
+/** One paragraph with single spaces, without control tokens and the dashes that mark a word broken off ("pono-- so", "pono-" at the end). */
 export function normalizeTranscript(text: string): string {
-  return text.replace(/<\|[^|>]*\|>/g, " ").replace(/\s+/gu, " ").trim()
+  return text.replace(/<\|[^|>]*\|>/g, " ").replace(/(?<=[\p{L}\p{N}])(?:(?:-{2,}|[—–])(?=[\s,.?!…]|$)|-(?=\s*$))/gu, "").replace(/\s+/gu, " ").trim()
 }
