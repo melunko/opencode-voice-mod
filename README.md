@@ -93,9 +93,9 @@ with GPT-6.2 Sol (1.6 s).
 
 ## Platforms
 
-Windows 11 is tested, Windows 10 has not been tried. `native/VoiceHelper.exe` (10 KB, source in [`helper/`](helper/Program.cs)) reads the
-microphone. On Linux and macOS the plugin uses `parec`, `arecord`, `sox` or `ffmpeg` with cloud models; this path has
-not been tested yet.
+Windows 11 is tested, Windows 10 has not been tried. The plugin contains no programs: it reads the microphone through
+Windows itself, in [`src/windows-mic.ts`](src/windows-mic.ts). On Linux and macOS the plugin uses `parec`, `arecord`,
+`sox` or `ffmpeg` with cloud models; this path has not been tested yet.
 
 The status row and the microphone button attach to OpenCode's message field, which has no public plugin slot. If a
 future release changes that layout, they may disappear while `Alt+V` keeps working.
@@ -119,7 +119,6 @@ that folder to remove them.
 ```sh
 npm install --ignore-scripts
 npm run check && npm test
-npm run helper:build   # Windows, .NET SDK
 ```
 
 MIT

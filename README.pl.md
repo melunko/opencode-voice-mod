@@ -82,7 +82,8 @@ część modeli mogła się na nich uczyć. Jeśli wplatasz angielskie terminy, 
 
 ## Systemy
 
-Przetestowane na Windows 11, na Windows 10 nie próbowane. Na Linuksie i macOS plugin używa `parec`, `arecord`, `sox` lub
+Przetestowane na Windows 11, na Windows 10 nie próbowane. Plugin nie zawiera żadnych programów: mikrofon czyta przez
+sam Windows, w pliku [`src/windows-mic.ts`](src/windows-mic.ts). Na Linuksie i macOS plugin używa `parec`, `arecord`, `sox` lub
 `ffmpeg` z modelami w chmurze; ta ścieżka nie była jeszcze testowana.
 
 Wskaźnik nagrywania i przycisk mikrofonu przyczepiają się do pola wiadomości OpenCode, które nie ma publicznego miejsca

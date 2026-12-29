@@ -38,7 +38,7 @@ const en = {
   inputChanged: "The message field changed. {key} inserts your text here.", previewFailed: "Preview stopped, recording continues", refineFailed: "Correction failed, the plain transcript was kept", cancelKept: "Stopped. The recording is kept, {key} tries again.", finalFailedKept: "The final model failed, the preview was kept. {key} tries again.", finalFailed: "No text this time, but the recording is kept. {key} tries again.", emptyAnswer: "The model returned no text.",
   busy: "Finish the recording first", failed: "Something went wrong", localMissing: "The local model is not downloaded. Choose it again in /voice.", localCorrupted: "The local model file was damaged and has been removed. Choose the model again in /voice.",
   "microphone-missing": "The chosen microphone is not connected. Pick another in /voice.", "microphone-busy": "The microphone is unavailable. Check Windows privacy settings and other apps.",
-  helperMissing: "The microphone helper is missing. Reinstall the plugin.", recorderMissing: "No recorder found. Install pulseaudio-utils, alsa-utils, sox or ffmpeg.",
+  recorderMissing: "No recorder found. Install pulseaudio-utils, alsa-utils, sox or ffmpeg.",
   aboutBody: "Version {version}\n\nLocal models: audio never leaves this computer.\nCloud models: audio goes only to the provider you chose, with the key kept by OpenCode.\nAI correction: the text goes to the chosen chat model.\nRecordings stay in memory and are never saved to disk.",
 }
 export type Key = keyof typeof en
@@ -78,7 +78,7 @@ const pl: Record<Key, string> = {
   inputChanged: "Pole wiadomości się zmieniło. {key} wstawi tekst tutaj.", previewFailed: "Podgląd zatrzymany, nagrywanie trwa", refineFailed: "Korekta się nie udała, został zwykły zapis", cancelKept: "Przerwane. Nagranie zostało, {key} spróbuje jeszcze raz.", finalFailedKept: "Model końcowy zawiódł, został podgląd. {key} spróbuje jeszcze raz.", finalFailed: "Tym razem bez tekstu, ale nagranie zostało. {key} spróbuje jeszcze raz.", emptyAnswer: "Model nie zwrócił tekstu.",
   busy: "Najpierw zakończ nagrywanie", failed: "Coś poszło nie tak", localMissing: "Model lokalny nie jest pobrany. Wybierz go ponownie w /voice.", localCorrupted: "Plik modelu lokalnego był uszkodzony i został usunięty. Wybierz model ponownie w /voice.",
   "microphone-missing": "Wybrany mikrofon nie jest podłączony. Wybierz inny w /voice.", "microphone-busy": "Mikrofon jest niedostępny. Sprawdź ustawienia prywatności Windows i inne aplikacje.",
-  helperMissing: "Brakuje pomocnika mikrofonu. Zainstaluj plugin ponownie.", recorderMissing: "Nie znaleziono programu do nagrywania. Zainstaluj pulseaudio-utils, alsa-utils, sox lub ffmpeg.",
+  recorderMissing: "Nie znaleziono programu do nagrywania. Zainstaluj pulseaudio-utils, alsa-utils, sox lub ffmpeg.",
   aboutBody: "Wersja {version}\n\nModele lokalne: dźwięk nie opuszcza tego komputera.\nModele w chmurze: dźwięk trafia tylko do wybranego providera, a klucz trzyma OpenCode.\nKorekta AI: tekst trafia do wybranego modelu czatu.\nNagrania są tylko w pamięci, nigdy nie są zapisywane na dysku.",
 }
 export const dictionaries = { en, pl }
