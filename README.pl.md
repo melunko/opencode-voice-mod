@@ -1,4 +1,4 @@
-# opencode-voice-mod · edycja desktop
+# Reip Głos · edycja desktop
 
 Dyktowanie głosem w aplikacji desktopowej [OpenCode](https://opencode.ai). Tekst pojawia się w trakcie mówienia, a po
 zakończeniu zastępuje go wersja z dokładniejszego modelu. [English version](README.md)
@@ -35,7 +35,7 @@ To, co mówisz, nie ginie. Gdy model końcowy zawiedzie, karta nad wiadomością
 także innym modelem, wstaw podgląd albo go odrzuć. Nagrania są w pamięci, dopóki działa serwer OpenCode. Jeśli w międzyczasie
 otworzysz inną rozmowę, gotowy tekst czeka na karcie, nawet po ponownym uruchomieniu.
 
-## Ustawienia › Głos
+## Ustawienia › Mody Reip › Reip Głos
 
 ![Ustawienia głosu](docs/settings.png)
 

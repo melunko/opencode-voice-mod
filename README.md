@@ -1,4 +1,4 @@
-# opencode-voice-mod · desktop edition
+# Reip Voice · desktop edition
 
 Voice dictation for the [OpenCode](https://opencode.ai) desktop app. Text appears while you speak, and an accurate model
 replaces it when you finish. [Wersja polska](README.pl.md)
@@ -35,7 +35,7 @@ What you said is not lost. When the final model fails, a card above the message 
 again, also with another model, insert the preview, or discard it. Recordings stay in memory until OpenCode's server
 stops. If you open another conversation meanwhile, the finished text waits on the card and is even there after a restart.
 
-## Settings › Voice
+## Settings › Reip mods › Reip Voice
 
 ![Settings for voice](docs/settings.png)
 

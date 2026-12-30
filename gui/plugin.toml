@@ -1,7 +1,7 @@
 #:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
 id = "voice"
-name = "Voice"
-version = "3.0.0"
+name = "Reip Voice"
+version = "3.1.0"
 contract = "1.22"
 entry = "init.ts"
 description = "Speak instead of typing: live preview, then an accurate text in your message"

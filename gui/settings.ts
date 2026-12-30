@@ -1,4 +1,5 @@
 import ui from "@opencode/ui"
+import { together } from "./together"
 import type { Model, Options, Rating, Settings, State } from "./shared"
 
 interface Host {
@@ -87,9 +88,9 @@ export function settingsPage(host: Host) {
     if (text !== null && text !== undefined) await save({ terms: text.split(",") })
   }
 
-  ctx.AddSettingsPage({
-    id: "main", title: t("title"), description: t("pageHint"), icon: "voice:mic",
-    entries: ["automatic", "model", "preview", "refine", "language", "second", "terms", "microphone", "mode", "sensitivity", "test"].map(id => ({ id, title: t(id) })),
+  const open = together(ctx, {
+    id: "voice", name: () => t("title"), hint: () => t("pageHint"), icon: "voice:mic", order: 2,
+    entries: () => ["automatic", "model", "preview", "refine", "language", "second", "terms", "microphone", "mode", "sensitivity", "test"].map(id => ({ id, title: t(id) })),
     render: view => {
       if (!asked) { asked = true; task.spawn(guard(async () => { await host.loadSettings(); await host.loadOptions() })) }
       const settings = host.settings(), options = host.options(), { phase, download } = host.state()
@@ -111,6 +112,8 @@ export function settingsPage(host: Host) {
             line("model", t("modelHint"), press("model", settings.model ? named(settings.model) : t("set"), () => chooseModel("model"))),
             line("preview", t("previewHint"), press("preview", preview, () => chooseModel("preview"))),
             line("refine", t("refineHint"), press("refine", settings.refine ? named(settings.refine) : t("refineOff"), chooseCorrection)),
+          ]),
+          ui.settingsList({ title: t("groupWords") }, [
             line("language", undefined, pick("language", settings.language, [["auto", t("detect")], ...codes], language => ({ language }))),
             line("second", t("secondHint"), pick("second", settings.second || "none", [["none", t("none")], ...codes.filter(([code]) => code !== settings.language)], second => ({ second: second === "none" ? "" : second }))),
             line("terms", t("termsCount", { count: settings.terms.length }), press("terms", t("change"), terms)),
@@ -128,5 +131,5 @@ export function settingsPage(host: Host) {
       })
     },
   })
-  return { automatic, useModel }
+  return { automatic, useModel, open }
 }

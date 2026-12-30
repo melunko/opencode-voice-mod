@@ -1,6 +1,7 @@
 {
-  "title": "Głos",
-  "settings": "Głos: ustawienia",
+  "groupWords": "Język i słowa",
+  "title": "Reip Głos",
+  "settings": "Ustawienia Reip Głos",
   "record": "Głos: start / koniec",
   "cancelRecording": "Głos: anuluj",
   "again": "Przywróć czekający tekst lub nagranie",

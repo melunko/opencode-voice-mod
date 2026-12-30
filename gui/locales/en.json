@@ -1,6 +1,7 @@
 {
-  "title": "Voice",
-  "settings": "Voice: settings",
+  "groupWords": "Language and words",
+  "title": "Reip Voice",
+  "settings": "Reip Voice settings",
   "record": "Voice: start / finish",
   "cancelRecording": "Voice: cancel",
   "again": "Bring back the waiting text or recording",

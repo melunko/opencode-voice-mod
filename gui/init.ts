@@ -104,7 +104,7 @@ export default plugin.defineWindow((ctx) => {
     ] })
     if (choice === "cloud") return page.automatic()
     if (choice === "local") return page.useModel("model", local!.id)
-    if (choice === "manual") Layout.OpenSettings("main")
+    if (choice === "manual") page.open()
     return false
   }
   const size = (bytes: number) => bytes >= 1e9 ? `${I18n.Number(Math.round(bytes / 1e8) / 10)} GB` : `${Math.round(bytes / 1e6)} MB`
@@ -118,7 +118,7 @@ export default plugin.defineWindow((ctx) => {
 
   ctx.AddCommand({ id: "record", title: t("record"), section: "prompt", bind: "alt+v", editable: true, slash: { name: "voice-record" }, run: guard(() => record(true)) })
   ctx.AddCommand({ id: "again", title: t("again"), section: "prompt", bind: "alt+shift+v", editable: true, enabled: () => { changed.Version(); return state.phase === "idle" && (!!parked.Get() || state.waiting > 0) }, run: guard(again) })
-  ctx.AddCommand({ id: "settings", title: t("settings"), slash: { name: "voice" }, run: () => Layout.OpenSettings("main") })
+  ctx.AddCommand({ id: "settings", title: t("settings"), slash: { name: "voice" }, run: () => page.open() })
   ctx.AddCommand({ id: "cancel", title: t("cancelRecording"), section: "prompt", enabled: () => { changed.Version(); return state.phase !== "idle" }, run: guard(cancel) })
 
   ctx.AddSlot({ id: "mic", at: "composer.toolbar", render: view => {
