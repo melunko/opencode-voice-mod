@@ -25,7 +25,11 @@ export function settingsPage(host: Host) {
   const { Dialog, Toast, I18n, Models, Theme } = ctx.services
   let asked = false, testing = false
 
-  const save = async (change: Partial<Settings>) => { host.setSettings((await ask<{ settings: Settings }>("settings", { change })).settings) }
+  const save = async (change: Partial<Settings>) => {
+    host.setSettings((await ask<{ settings: Settings }>("settings", { change })).settings)
+    // These decide which models are offered and what the automatic preview is.
+    if ("language" in change || "acceleration" in change || "preview" in change || "model" in change) void host.loadOptions().catch(() => {})
+  }
   const languageName = (code: string) => t(`language.${code}`)
   const points = (rating: Rating | null | undefined) => rating ? [`${rating.points} ${t("points")}`, ...rating.ms === undefined ? [] : [`${I18n.Number(Math.round(rating.ms / 100) / 10)} s`]].join(" · ") : t("unrated")
   const named = (id: string) => host.options()?.models.find(model => model.id === id)?.name ?? id.split("/").pop() ?? id
@@ -41,7 +45,6 @@ export function settingsPage(host: Host) {
       if (!(await work).installed) return false
     }
     await save({ [role]: id })
-    void host.loadOptions().catch(() => {})
     return true
   }
   async function chooseModel(role: "model" | "preview") {

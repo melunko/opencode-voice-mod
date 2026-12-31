@@ -40,7 +40,7 @@ otworzysz inną rozmowę, gotowy tekst czeka na karcie, nawet po ponownym urucho
 ![Ustawienia głosu](docs/settings.png)
 
 - **Ustaw wszystko automatycznie**: sprawdza połączonych providerów sekundą sztucznego dźwięku i wybiera najdokładniejszy model, który odpowiada. Sprawdza ponownie, gdy połączysz kolejnego providera.
-- **Tekst końcowy** i **Podgląd na żywo**: dwa niezależne modele. Podgląd *automatyczny* używa modelu lokalnego na karcie NVIDIA, a bez niej najszybszego modelu wybranego providera. Podgląd lokalny jest darmowy, w chmurze kosztuje przy typowych cenach około 1–3 centów za minutę.
+- **Tekst końcowy** i **Podgląd na żywo**: dwa niezależne modele. Podgląd *automatyczny* używa pobranego szybkiego modelu lokalnego: Parakeet na karcie NVIDIA, a bez niej TinyASR. Gdy żaden nie jest pobrany, bierze najszybszy model wybranego providera. Podgląd lokalny jest darmowy, w chmurze kosztuje przy typowych cenach około 1–3 centów za minutę.
 - **Korekta AI**: dowolny model czatu połączony w OpenCode, także z subskrypcji Claude, ChatGPT i Gemini, poprawia interpunkcję i przekręcone terminy.
 - **Język mowy** i **Dodatkowy język**: podaj język, w którym mówisz, i ten, z którego wtrącasz słowa. Dodatkowego używa korekta AI i GPT Transcribe; pozostałe modele same rozpoznają wtrącone słowa.
 - **Moje słowa**: nazwy i terminy, które modele mają rozpoznawać.
@@ -57,7 +57,7 @@ Plugin korzysta z kont połączonych w **Ustawienia › Dostawcy** i nie zapisuj
 | --- | --- | --- |
 | OpenRouter | Około 40 modeli, lista na żywo | Przetestowane |
 | Venice | Parakeet, xAI STT, Whisper, Scribe v2 | Przetestowane |
-| Lokalnie, Windows x64 | Parakeet TDT v3, Whisper | Przetestowane Parakeet i Whisper large-v3-turbo |
+| Lokalnie, Windows x64 | Parakeet TDT v3, TinyASR, Whisper | Przetestowane Parakeet, polski TinyASR i Whisper large-v3-turbo |
 | OpenAI, Groq, Mistral, xAI z kluczem API | Ich modele mowy | Nieprzetestowane, brak klucza |
 | OpenCode Zen, płatne za zużycie (OpenCode Go tego nie obejmuje) | GPT Transcribe, Grok, Voxtral, Whisper | Napisane według dokumentacji, nieprzetestowane |
 | Google i inne z katalogu OpenCode | Przez API transkrypcji OpenCode | Nieprzetestowane |
@@ -83,6 +83,10 @@ która daje też punkty dla innych języków. Modele nowsze lub niezmierzone są
 To około 1200 słów, więc jeden punkt różnicy to przypadek, a pierwsze trzy modele remisują. Nagrania są publiczne, więc
 część modeli mogła się na nich uczyć. Jeśli wplatasz angielskie terminy, wypróbuj Scribe v2.
 
+TinyASR (35 MB, bez karty graficznej) nie był mierzony na tych nagraniach, więc nie ma punktów. Na 83 innych polskich
+nagraniach (FLEURS) zremisował z Parakeetem: 7,4% i 7,6% błędnych słów. Gorzej zapisuje angielskie terminy: 37 z 70, a
+Parakeet 51. Zna polski, czeski i słowacki albo angielski, rosyjski i ukraiński. Na liście jest ten dla Twojego języka mowy.
+
 ## Prywatność
 
 - Nagrania są tylko w pamięci i nigdy nie trafiają na dysk.
@@ -100,12 +104,14 @@ część modeli mogła się na nich uczyć. Jeśli wplatasz angielskie terminy, 
 ## Pobierane składniki
 
 Tylko gdy wybierzesz model lokalny, plugin pobiera go razem z silnikiem i sprawdza sumy SHA-256. Leżą w
-`%LOCALAPPDATA%\OpenCodeVoice` (lub `OPENCODE_VOICE_DATA_DIR`) i zajmują od około 0,2 GB (najmniejszy Whisper) do ponad 4 GB (największy na karcie NVIDIA). Usuń ten folder, aby je usunąć.
+`%LOCALAPPDATA%\OpenCodeVoice` (lub `OPENCODE_VOICE_DATA_DIR`) i zajmują od 35 MB (TinyASR) do ponad 4 GB (największy na karcie NVIDIA). Usuń ten folder, aby je usunąć.
 
 | Składnik | Licencja |
 | --- | --- |
 | [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), NVIDIA | CC BY 4.0 |
 | [NeMo-Speech.cpp](https://github.com/NVIDIA/NeMo-Speech.cpp), NVIDIA | Apache 2.0 |
+| [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR), Telegram, model i [silnik](https://github.com/dkaraush/tinyasr) | Apache 2.0 |
+| [Silero VAD](https://github.com/snakers4/silero-vad), dla TinyASR | MIT |
 | [Whisper](https://github.com/openai/whisper), OpenAI, [w wersji dla whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp) | MIT |
 | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | MIT |
 | Biblioteki NVIDIA CUDA, w obu silnikach w wersji na kartę NVIDIA | [NVIDIA CUDA EULA](https://docs.nvidia.com/cuda/eula/) |

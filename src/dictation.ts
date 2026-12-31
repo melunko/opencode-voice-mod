@@ -4,8 +4,8 @@ import { accelerator, engineInstalled, enginePack, installLocal, localSupported,
 import type { Progress } from "./download.ts"
 import { byRating, correctionRating, rating } from "./ranking.ts"
 import { listMicrophones, recorderProblem } from "./recorder.ts"
-import { automaticChoices, candidates, isAutomatic, isLocal, languages, localID, localModelFor, localModels, modelLabel, normalizeSettings, previewModel, rankModels, systemLanguage, type Settings } from "./settings.ts"
-import { gpuPreviewReady, VoiceController, type VoiceState } from "./voice.ts"
+import { automaticChoices, candidates, isAutomatic, isLocal, languages, localID, localModelFor, localModels, modelLabel, normalizeSettings, previewModel, rankModels, systemLanguage, tinyFor, type Settings } from "./settings.ts"
+import { readyPreview, VoiceController, type VoiceState } from "./voice.ts"
 
 /** What one open folder offers: its accounts and the settings that all folders share. */
 export interface Desk {
@@ -110,10 +110,10 @@ export class Dictation {
     const cloud = await this.desk.models(true).catch(() => [] as CloudModel[])
     const order = byRating(spoken)
     const models = [
-      ...localSupported ? localModels.map(({ id, name, bytes }) => ({ id: `@local/${id}`, name, provider: "", available: true, reason: "", chat: false, bytes: modelInstalled(id) && engineInstalled(id, accelerator(settings.acceleration)) ? 0 : bytes + enginePack(id, accelerator(settings.acceleration)).bytes })) : [],
+      ...localSupported ? localModels.filter(model => model.family !== "tiny" || model === tinyFor(spoken) || isLocal(settings.model) && localID(settings.model) === model.id || localID(settings.preview) === model.id).map(({ id, name, bytes }) => ({ id: `@local/${id}`, name, provider: "", available: true, reason: "", chat: false, bytes: modelInstalled(id) && engineInstalled(id, accelerator(settings.acceleration)) ? 0 : bytes + enginePack(id, accelerator(settings.acceleration)).bytes })) : [],
       ...cloud.map(({ id, name, providerID, available, reason, chat }) => ({ id, name, provider: providerID, available, reason: reason ?? "", chat, bytes: 0 })),
     ].sort((a, b) => order(a.id, b.id)).map(model => ({ ...model, rating: rating(model.id, spoken) ?? null }))
-    const preview = previewModel(settings, gpuPreviewReady(settings))
+    const preview = previewModel(settings, readyPreview(settings))
     return {
       models, preview: preview ? modelLabel(preview) : "", languages, local: localSupported ? `@local/${localModelFor(settings.language).id}` : "",
       best: rankModels(cloud.filter(model => model.available), spoken)[0] ?? "", hold: process.platform === "win32",
@@ -130,11 +130,11 @@ export class Dictation {
     const choices = automaticChoices()
     const best = candidates(rankModels(cloud, choices.language === "auto" ? systemLanguage() : choices.language))
     const answers = await Promise.all(best.map(model => this.desk.transcribe(model, pcmWave(sound), { language: "auto", second: "", terms: [] }, AbortSignal.timeout(10000)).then(() => true, () => false)))
-    const local = localModelFor(choices.language)
-    const model = best.find((_model, index) => answers[index]) ?? (localSupported && modelInstalled(local.id) ? `@local/${local.id}` : undefined)
+    const local = [localModelFor(choices.language), tinyFor(choices.language)].find(model => localSupported && model && modelInstalled(model.id))
+    const model = best.find((_model, index) => answers[index]) ?? (local && `@local/${local.id}`)
     if (!model) throw new Error("noModels")
     const settings = await this.save({ ...choices, model, automatic: `on5:${[...new Set(cloud.map(item => item.providerID))].sort().join(",")}` })
-    const preview = previewModel(settings, gpuPreviewReady(settings))
+    const preview = previewModel(settings, readyPreview(settings))
     return { model: modelLabel(model), preview: preview ? modelLabel(preview) : "" }
   }
   /** Downloads a local model. Progress is part of the state. */

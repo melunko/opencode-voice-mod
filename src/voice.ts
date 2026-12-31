@@ -2,7 +2,7 @@ import { EventEmitter } from "node:events"
 import { BYTES_PER_SECOND, SpeechTrack, pcmWave, splitAudio, type Phrase } from "./audio.ts"
 import { LocalEngine, accelerator, engineInstalled, localSupported, modelInstalled } from "./local.ts"
 import { Recorder, type CaptureEvents } from "./recorder.ts"
-import { holdKey, isLocal, localID, normalizeSettings, previewModel, type Settings } from "./settings.ts"
+import { holdKey, isLocal, localID, normalizeSettings, parakeetKnows, previewModel, tinyFor, type Settings } from "./settings.ts"
 import { joinOverlap, normalizeTranscript } from "./transcript.ts"
 
 export interface VoiceState {
@@ -32,7 +32,15 @@ interface Capture {
   ending: boolean; released: boolean; bar: number; again: boolean
 }
 const idle = { phase: "idle", levels: [] as number[], seconds: 0, loading: false, model: "", preview: false } satisfies Partial<VoiceState>
-export const gpuPreviewReady = (settings: Settings) => localSupported && accelerator(settings.acceleration) === "cuda" && modelInstalled("parakeet-tdt-v3") && engineInstalled("parakeet-tdt-v3", "cuda")
+/** The downloaded model that the automatic preview can use at no cost: Parakeet on a graphics card, TinyASR without one. */
+export function readyPreview(settings: Settings): string | undefined {
+  if (!localSupported) return
+  const acceleration = accelerator(settings.acceleration)
+  // With a local final model on the card, that one is loaded already and fast enough for both.
+  if (acceleration === "cuda" && isLocal(settings.model)) return
+  const id = acceleration === "cuda" ? parakeetKnows(settings.language) ? "parakeet-tdt-v3" : undefined : tinyFor(settings.language)?.id
+  return id && modelInstalled(id) && engineInstalled(id, acceleration) ? `@local/${id}` : undefined
+}
 
 export class VoiceController extends EventEmitter {
   state: VoiceState = { ...idle, text: "", outcome: "", waiting: 0 }
@@ -50,7 +58,7 @@ export class VoiceController extends EventEmitter {
     if (this.disposed || this.capture) return
     this.recorder.prepare()
     const settings = normalizeSettings(this.host.settings())
-    const preview = previewModel(settings, gpuPreviewReady(settings))
+    const preview = previewModel(settings, readyPreview(settings))
     if (!isLocal(settings.model)) this.engines.final.close()
     if (!preview || !isLocal(preview) || preview === settings.model) this.engines.preview.close()
     for (const model of new Set([settings.model, preview])) if (model && isLocal(model)) void this.ready(model, settings, this.lifetime.signal).catch(() => {})
@@ -68,7 +76,7 @@ export class VoiceController extends EventEmitter {
     const capture: Capture = {
       settings, test, track: new SpeechTrack(settings.threshold),
       final: new AbortController(), live: new AbortController(),
-      previewModel: test ? undefined : previewModel(settings, gpuPreviewReady(settings)),
+      previewModel: test ? undefined : previewModel(settings, readyPreview(settings)),
       phrases: [], order: 0, liveBusy: false, liveAt: 0, failures: 0, ending: false, released: !key, bar: -1, again: false,
     }
     const events: CaptureEvents = {

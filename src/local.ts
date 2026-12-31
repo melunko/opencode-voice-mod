@@ -3,8 +3,10 @@ import { createServer } from "node:net"
 import { existsSync, statSync } from "node:fs"
 import { mkdir, readdir, rename, writeFile, rm } from "node:fs/promises"
 import path from "node:path"
+import { WAVE_HEADER } from "./audio.ts"
 import { engineRoot, modelRoot } from "./paths.ts"
-import { localModels, type LocalFamily } from "./settings.ts"
+import { localModels, systemLanguage, type LocalFamily } from "./settings.ts"
+import { TinyEngine } from "./tiny.ts"
 import { download, hashFile, type Progress } from "./download.ts"
 
 /** The engines below are Windows builds. Other systems use cloud models. */
@@ -23,7 +25,14 @@ export const parakeetEngines = {
   cpu: { file: "nemo-speech-0.2.0-windows-x86_64-cpu.zip", bytes: 5528418, sha256: "82c80451086e86194aba9af19f800da77cd66d1c28d993d0efceffd6cdb49bb8" },
   cuda: { file: "nemo-speech-0.2.0-windows-x86_64-cuda.zip", bytes: 102183465, sha256: "9ffe5e842c39a7d3211f3b2c3b3aa1bca8c0b2455d96d961ed5f22ec5108f98d" },
 }
-export function enginePack(modelID: string, acceleration: Accelerator) {
+// TinyASR runs inside OpenCode, on the processor. Speech is found by Silero VAD.
+const tinyCommit = "c2e03f26442ab2e4b9e14c3919a85eede2f86d84", tinyModels = "0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239"
+export const tinyEngine = [
+  { file: `tinyasr-${tinyCommit.slice(0, 7)}.wasm`, bytes: 935138, sha256: "a129bb4e1eb5beabd3bdf544fc0491c7d3231d2f01aad5d1273eeb960dc4923f", url: `https://raw.githubusercontent.com/dkaraush/tinyasr/${tinyCommit}/web/tinyasr-mt-relaxed.wasm` },
+  { file: `silero-vad-${tinyModels.slice(0, 7)}.onnx.gz`, bytes: 1936861, sha256: "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13", url: `https://huggingface.co/TelegramMessenger/TinyASR/resolve/${tinyModels}/models/silero_vad.onnx.gz` },
+] as const
+export function enginePack(modelID: string, acceleration: Accelerator): { bytes: number } {
+  if (localModels.find(model => model.id === modelID)?.family === "tiny") return { bytes: tinyEngine[0].bytes + tinyEngine[1].bytes }
   return localModels.find(model => model.id === modelID)?.family === "parakeet" ? parakeetEngines[acceleration] : engines[acceleration]
 }
 export function engineArguments(model: string, port: number, acceleration: Accelerator, language: string) {
@@ -45,6 +54,8 @@ export function modelInstalled(id: string) {
 }
 export function engineInstalled(id: string, acceleration: Accelerator) {
   const family = localModels.find(model => model.id === id)?.family
+  // A download gets its name only after its checksum was right.
+  if (family === "tiny") return tinyEngine.every(({ file, bytes }) => statSync(path.join(engineRoot, file), { throwIfNoEntry: false })?.size === bytes)
   return existsSync(path.join(engineRoot, `${family === "parakeet" ? parakeetRelease : release}-${acceleration}`, ".verified"))
 }
 /** A file untouched since its checksum was verified needs no new one, which saves most of the start-up time. */
@@ -84,7 +95,9 @@ async function installEngine(input: { release: string; acceleration: Accelerator
 export async function installLocal(id: string, acceleration: Accelerator, signal: AbortSignal, progress: (value: Progress) => void) {
   const model = localModels.find(m => m.id === id)
   if (!model) throw new Error("Unknown local model")
-  if (model.family === "parakeet") {
+  if (model.family === "tiny") {
+    for (const part of tinyEngine) await download({ ...part, file: path.join(engineRoot, part.file), label: model.name, signal, progress })
+  } else if (model.family === "parakeet") {
     const engine = parakeetEngines[acceleration]
     await installEngine({ release: parakeetRelease, acceleration, engine, url: `https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/${parakeetRelease}/${engine.file}`, label: "Parakeet engine", executables: ["nemo-speech.exe"], missing: "The downloaded package does not contain nemo-speech.exe", extractError: "Could not extract the Parakeet engine", signal, progress })
   } else {
@@ -92,7 +105,9 @@ export async function installLocal(id: string, acceleration: Accelerator, signal
     await installEngine({ release, acceleration, engine, url: `https://github.com/ggml-org/whisper.cpp/releases/download/${release}/${engine.file}`, label: "Whisper engine", executables: ["whisper-server.exe", "server.exe"], missing: "The downloaded package does not contain whisper-server.exe", extractError: "Could not extract the Whisper engine", signal, progress })
   }
   // Fixed commits: a file replaced later would only fail its checksum.
-  const url = model.family === "parakeet"
+  const url = model.family === "tiny"
+    ? `https://huggingface.co/TelegramMessenger/TinyASR/resolve/${tinyModels}/models/${model.file.slice("tinyasr-".length)}`
+    : model.family === "parakeet"
     ? `https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3/resolve/541d1f99c6b0c3cd0b11a95167540bb8edefd82b/${model.file}`
     : `https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/${model.file}`
   await download({ url, file: path.join(modelRoot, model.file), sha256: model.sha256, bytes: model.bytes, label: model.name, signal, progress })
@@ -108,6 +123,7 @@ async function freePort() {
 function engineName(family: LocalFamily) { return family === "parakeet" ? "Parakeet" : "Whisper" }
 export class LocalEngine {
   private child?: ChildProcess
+  private tiny?: TinyEngine
   private signature = ""
   private baseURL = ""
   private startup?: Promise<void>
@@ -116,7 +132,7 @@ export class LocalEngine {
   async ready(id: string, acceleration: Accelerator, language: string, signal: AbortSignal) {
     const family = localModels.find(model => model.id === id)?.family ?? "whisper"
     // Language does not change the Parakeet process. Avoid reloading it on a Whisper-only setting.
-    const signature = family === "parakeet" ? `${id}/${acceleration}` : `${id}/${acceleration}/${language}`
+    const signature = family === "tiny" ? id : family === "parakeet" ? `${id}/${acceleration}` : `${id}/${acceleration}/${language}`
     signal.throwIfAborted()
     if (this.signature !== signature || !this.startup) {
       this.close()
@@ -136,21 +152,31 @@ export class LocalEngine {
       signal.throwIfAborted()
     } finally { signal.removeEventListener("abort", abort) }
   }
+  private async verify(file: string, sha256: string, signal: AbortSignal) {
+    if (unchanged(file)) return
+    if (await hashFile(file, signal) !== sha256) {
+      for (const damaged of [file, file + ".verified"]) await rm(damaged, { force: true })
+      throw new Error("localCorrupted")
+    }
+    await writeFile(file + ".verified", sha256)
+  }
   private async start(id: string, acceleration: Accelerator, language: string, signal: AbortSignal) {
     const model = localModels.find(m => m.id === id)
     this.family = model?.family ?? "whisper"
     if (!model || !modelInstalled(id)) throw new Error("localMissing")
+    const file = path.join(modelRoot, model.file)
+    if (this.family === "tiny") {
+      if (!engineInstalled(id, acceleration)) throw new Error("localMissing")
+      await this.verify(file, model.sha256, signal)
+      signal.throwIfAborted()
+      const tiny = this.tiny = new TinyEngine({ engine: path.join(engineRoot, tinyEngine[0].file), vad: path.join(engineRoot, tinyEngine[1].file), model: file }, () => { if (this.tiny === tiny) this.close() })
+      await tiny.started
+      return
+    }
     const releaseName = this.family === "parakeet" ? parakeetRelease : release
     const executable = await findExecutable(path.join(engineRoot, `${releaseName}-${acceleration}`), this.family === "parakeet" ? ["nemo-speech.exe"] : ["whisper-server.exe", "server.exe"]).catch(() => undefined)
     if (!executable) throw new Error("localMissing")
-    const file = path.join(modelRoot, model.file)
-    if (!unchanged(file)) {
-      if (await hashFile(file, signal) !== model.sha256) {
-        for (const damaged of [file, file + ".verified"]) await rm(damaged, { force: true })
-        throw new Error("localCorrupted")
-      }
-      await writeFile(file + ".verified", model.sha256)
-    }
+    await this.verify(file, model.sha256, signal)
     const port = await freePort()
     signal.throwIfAborted()
     this.baseURL = `http://127.0.0.1:${port}`
@@ -189,6 +215,13 @@ export class LocalEngine {
     throw new Error(this.family === "parakeet" ? "Parakeet did not start within 120 seconds" : "Whisper did not start within 90 seconds")
   }
   async transcribe(bytes: Buffer, language: string, signal: AbortSignal): Promise<string> {
+    if (this.tiny) {
+      const spoken = language === "auto" ? systemLanguage() : language
+      if (!localModels.find(model => model.id === this.signature)?.languages?.includes(spoken)) throw new Error("localLanguage")
+      let abort: () => void = () => {}
+      const given = new Promise<never>((_resolve, reject) => { abort = () => reject(signal.reason); signal.addEventListener("abort", abort, { once: true }) })
+      try { return await Promise.race([this.tiny.transcribe(bytes.subarray(WAVE_HEADER), spoken), given]) } finally { signal.removeEventListener("abort", abort) }
+    }
     if (!this.child) throw new Error("The local engine is not running")
     const form = new FormData()
     if (this.family === "parakeet") {
@@ -207,5 +240,5 @@ export class LocalEngine {
     const result = await response.json() as { text?: string; transcription?: { text: string }[] }
     return (result.text ?? result.transcription?.map(p => p.text).join(" ") ?? "").replace(/\[.*?\]/g, "").trim()
   }
-  close() { this.controller?.abort(); this.controller = undefined; const child = this.child; this.child = undefined; child?.kill(); this.signature = ""; this.startup = undefined; this.baseURL = ""; this.family = "whisper" }
+  close() { this.controller?.abort(); this.controller = undefined; this.tiny?.close(); this.tiny = undefined; const child = this.child; this.child = undefined; child?.kill(); this.signature = ""; this.startup = undefined; this.baseURL = ""; this.family = "whisper" }
 }

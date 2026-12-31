@@ -51,10 +51,13 @@ export function parseTerms(text: string): string[] {
 export const isLocal = (model: string) => model.startsWith("@local/")
 export const localID = (model: string) => model.slice("@local/".length)
 
-export type LocalFamily = "whisper" | "parakeet"
-export interface LocalModel { id: string; name: string; file: string; bytes: number; sha256: string; family: LocalFamily }
+export type LocalFamily = "whisper" | "parakeet" | "tiny"
+/** languages: the only ones it knows, where that is a short list. */
+export interface LocalModel { id: string; name: string; file: string; bytes: number; sha256: string; family: LocalFamily; languages?: string[] }
 export const localModels: LocalModel[] = [
   { id: "parakeet-tdt-v3", name: "Parakeet TDT v3", file: "parakeet-tdt-0.6b-v3.q8_0.gguf", bytes: 713975456, sha256: "e3880d0aaaaf2c308ea2c35016b2b895c423eb3fda924c1b463d1c19b7f4d32e", family: "parakeet" },
+  { id: "tinyasr-pl-cs-sk", name: "TinyASR pl, cs, sk", file: "tinyasr-pl-cs-sk.tzf.gz", bytes: 31813763, sha256: "66ecf9a7b787e9dc77e8b1eb56357e38f309101ea8c531825b34961f8da891fd", family: "tiny", languages: ["pl", "cs", "sk"] },
+  { id: "tinyasr-en-ru-uk", name: "TinyASR en, ru, uk", file: "tinyasr-en-ru-uk.tzf.gz", bytes: 33400935, sha256: "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53", family: "tiny", languages: ["en", "ru", "uk"] },
   { id: "base", name: "Whisper base", file: "ggml-base.bin", bytes: 147951465, sha256: "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe", family: "whisper" },
   { id: "small", name: "Whisper small", file: "ggml-small.bin", bytes: 487601967, sha256: "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b", family: "whisper" },
   { id: "medium", name: "Whisper medium", file: "ggml-medium.bin", bytes: 1533763059, sha256: "6c14d5adee5f86394037b4e4e8b59f1673b6cee10e3cf0b11bbdbee79c156208", family: "whisper" },
@@ -81,17 +84,21 @@ export function automaticChoices(spoken = systemLanguage()) {
 }
 export const isAutomatic = (key: keyof Settings) => key === "model" || key in automaticChoices()
 const parakeetLanguages = ["auto", "pl", "en", "de", "fr", "es", "it", "pt", "nl", "cs", "sk", "uk", "ru", "sv", "da", "fi", "hu", "ro", "el", "bg", "hr", "et", "lv", "lt", "mt", "sl"]
+/** Whether Parakeet knows the language. */
+export const parakeetKnows = (language: string) => parakeetLanguages.includes(language)
 /** The local model to start with. Parakeet is by far the fastest, but knows European languages only. */
 export const localModelFor = (language: string) => localModels.find(model => model.id === (parakeetLanguages.includes(language === "auto" ? systemLanguage() : language) ? "parakeet-tdt-v3" : "large-v3-turbo"))!
 /** The two best of each provider, best first: one empty account must not hide another one that works. */
 export const candidates = (ranked: readonly string[]) => ranked.filter((model, index) => ranked.slice(0, index).filter(other => other.split("/")[0] === model.split("/")[0]).length < 2)
-/** "auto" prefers the local model when a GPU can run it (about 30 ms, free). Otherwise it stays with the provider
- * already chosen, so audio never goes to a second company by surprise. */
-export function previewModel(settings: Settings, localReady = false): string | undefined {
+/** The TinyASR that knows the language. It has to be told which one, so "auto" means the language of this computer. */
+export const tinyFor = (language: string) => localModels.find(model => model.family === "tiny" && model.languages!.includes(language === "auto" ? systemLanguage() : language))
+/** "auto" prefers `ready`, a downloaded local model that is fast on this computer: it is free and nothing leaves the
+ * computer. Otherwise it stays with the provider already chosen, so audio never goes to a second company by surprise. */
+export function previewModel(settings: Settings, ready?: string): string | undefined {
   if (settings.preview === "off" || !settings.model) return
   if (settings.preview !== "auto") return settings.preview
+  if (ready) return ready
   if (isLocal(settings.model)) return settings.model
-  if (localReady && parakeetLanguages.includes(settings.language)) return "@local/parakeet-tdt-v3"
   const provider = settings.model.slice(0, settings.model.indexOf("/") + 1)
   return fast.find(id => id.startsWith(provider)) ?? settings.model
 }

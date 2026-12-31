@@ -2,8 +2,9 @@ export const BYTES_PER_SECOND = 32000 // 16 kHz, 16-bit, mono
 const FRAME = 1600 // 50 ms
 const seconds = (value: number) => Math.round(value * BYTES_PER_SECOND / FRAME) * FRAME
 
+export const WAVE_HEADER = 44
 export function pcmWave(pcm: Uint8Array): Buffer {
-  const header = Buffer.alloc(44)
+  const header = Buffer.alloc(WAVE_HEADER)
   header.write("RIFF", 0); header.writeUInt32LE(36 + pcm.length, 4); header.write("WAVEfmt ", 8)
   header.writeUInt32LE(16, 16); header.writeUInt16LE(1, 20); header.writeUInt16LE(1, 22)
   header.writeUInt32LE(BYTES_PER_SECOND / 2, 24); header.writeUInt32LE(BYTES_PER_SECOND, 28)
